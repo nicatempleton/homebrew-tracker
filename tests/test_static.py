@@ -8,12 +8,15 @@ from pathlib import Path
 
 INDEX_HTML = Path(__file__).resolve().parent.parent / "app" / "static" / "index.html"
 
-# Styles per BJCP 2021 category (1-34). Category 27 lists its nine named historical styles.
+# Styles per BJCP 2021 category (1-34), plus the Appendix B local styles (X),
+# 2026 mead (M) and 2025 cider (C).
+# Category 27 lists its nine named historical styles.
 EXPECTED_STYLE_COUNTS = {
     "1": 4, "2": 3, "3": 4, "4": 3, "5": 4, "6": 3, "7": 2, "8": 2, "9": 3, "10": 3,
     "11": 3, "12": 3, "13": 3, "14": 3, "15": 3, "16": 4, "17": 4, "18": 2, "19": 3,
     "20": 3, "21": 3, "22": 4, "23": 7, "24": 3, "25": 3, "26": 4, "27": 9, "28": 4,
-    "29": 4, "30": 4, "31": 2, "32": 2, "33": 2, "34": 3,
+    "29": 4, "30": 4, "31": 2, "32": 2, "33": 2, "34": 3, "X": 5,
+    "M1": 3, "M2": 5, "M3": 3, "M4": 6, "C1": 5, "C2": 4, "C3": 3, "C4": 4,
 }
 
 
@@ -35,10 +38,14 @@ class TestBjcpStyleList(unittest.TestCase):
             code = value.split(" - ", 1)[0]
             if ":" in value and not code.startswith("27"):
                 continue  # Specialty IPA variants share 21B
-            cat = re.match(r"\d+", code).group(0)
+            cat = re.match(r"\d+|X|[MC]\d", code).group(0)
             counts.setdefault(cat, set()).add(value if cat == "27" else code)
         self.assertEqual({k: len(v) for k, v in counts.items()}, EXPECTED_STYLE_COUNTS)
-        for must in ("6B - Rauchbier", "9A - Doppelbock", "9B - Eisbock", "9C - Baltic Porter"):
+        for must in ("6B - Rauchbier", "9A - Doppelbock", "9B - Eisbock", "9C - Baltic Porter",
+                     "X1 - Dorada Pampeana", "X2 - IPA Argenta", "X3 - Italian Grape Ale",
+                     "X4 - Catharina Sour", "X5 - New Zealand Pilsner",
+                     "M2A - Cyser", "M4F - Experimental Mead", "C1A - Common Cider",
+                     "C4D - Experimental Perry"):
             self.assertIn(must, self.values)
         self.assertEqual(len(self.values), len(set(self.values)))
 

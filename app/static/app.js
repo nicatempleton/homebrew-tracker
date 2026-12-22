@@ -2028,9 +2028,9 @@
 
   // The style's estimated ready time, as the placeholder of the ready-time box.
   function estimateReadyDays(style) {
-    const m = /^\s*(\d{1,2})\s*([A-Za-z])?\b/.exec(style || "");
+    const m = /^\s*(\d{1,2}|[XMC]\d)\s*([A-Z])?\b/i.exec(style || "");
     if (!m) return 35;
-    const n = Number(m[1]);
+    const n = m[1].toUpperCase().replace(/^0+/, "");
     const key = `${n}${(m[2] || "").toUpperCase()}`;
     const table = {
       "9A": 70, "9B": 90, "9C": 70, 10: 21, 11: 21, 12: 21, "12C": 28, 13: 28, 14: 28, 15: 28, 16: 28,
@@ -2038,6 +2038,9 @@
       21: 21, "21C": 14, "22A": 28, "22B": 42, "22C": 120, "22D": 120, 23: 180, "23A": 28, "23G": 28,
       24: 28, 25: 35, "25C": 49, 26: 35, "26C": 56, "26D": 70, 27: 35, 28: 180, "28D": 28,
       29: 42, 30: 42, 31: 35, 32: 42, 33: 90, 34: 42,
+      X1: 21, X2: 21, X3: 42, X4: 28, X5: 42,
+      M1: 180, M2: 180, M3: 180, M4: 180, M4C: 270,
+      C1: 60, C2: 120, C2C: 180, C3: 60, C4: 60, C4C: 180,
     };
     if (table[key] !== undefined) return table[key];
     if (table[n] !== undefined) return table[n];

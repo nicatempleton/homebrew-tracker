@@ -98,7 +98,8 @@ def is_medal(entry: dict[str, Any]) -> bool:
     return cat in MEDAL_PLACES or bos in MEDAL_PLACES
 
 
-# Typical days from brew day until a beer is ready to package and send, by BJCP 2021 style.
+# Typical days from brew day until a beer is ready to package and send, by BJCP style: 2021 beer,
+# X1-X5 local styles, 2026 mead (M) and 2025 cider (C).
 # Estimates only: a beer's own ready_days overrides them.
 _STYLE_READY_DAYS: dict[str, int] = {
     "9A": 70, "9B": 90, "9C": 70,
@@ -109,10 +110,13 @@ _STYLE_READY_DAYS: dict[str, int] = {
     "23": 180, "23A": 28, "23G": 28,
     "24": 28, "25": 35, "25C": 49, "26": 35, "26C": 56, "26D": 70, "27": 35,
     "28": 180, "28D": 28, "29": 42, "30": 42, "31": 35, "32": 42, "33": 90, "34": 42,
+    "X1": 21, "X2": 21, "X3": 42, "X4": 28, "X5": 42,
+    "M1": 180, "M2": 180, "M3": 180, "M4": 180, "M4C": 270,
+    "C1": 60, "C2": 120, "C2C": 180, "C3": 60, "C4": 60, "C4C": 180,
 }
 LAGER_READY_DAYS = 42
 DEFAULT_READY_DAYS = 35
-_STYLE_CODE_RE = re.compile(r"^\s*(\d{1,2})\s*([A-Za-z])?\b")
+_STYLE_CODE_RE = re.compile(r"^\s*(\d{1,2}|[XMC]\d)\s*([A-Z])?\b", re.IGNORECASE)
 
 
 def style_ready_days(style: str | None) -> int:
@@ -120,12 +124,12 @@ def style_ready_days(style: str | None) -> int:
     match = _STYLE_CODE_RE.match(style or "")
     if not match:
         return DEFAULT_READY_DAYS
-    number = int(match.group(1))
+    category = match.group(1).upper().lstrip("0")
     letter = (match.group(2) or "").upper()
-    for key in (f"{number}{letter}", str(number)):
+    for key in (f"{category}{letter}", category):
         if key in _STYLE_READY_DAYS:
             return _STYLE_READY_DAYS[key]
-    if 1 <= number <= 8:
+    if category.isdigit() and 1 <= int(category) <= 8:
         return LAGER_READY_DAYS
     return DEFAULT_READY_DAYS
 

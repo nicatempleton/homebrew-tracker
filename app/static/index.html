@@ -540,7 +540,8 @@
   <!-- Hidden quick upload input -->
   <input id="quickSheetInput" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" multiple class="hidden" />
 
-  <!-- BJCP 2021 Beer Style Guidelines, categories 1-34. No label attribute: Firefox shows and
+  <!-- BJCP 2021 Beer Style Guidelines: categories 1-34, then the Appendix B local
+       styles X1-X5, 2026 mead (M) and 2025 cider (C). No label attribute: Firefox shows and
        filters datalist options by label only, which would hide the style names. -->
   <datalist id="bjcpStylesList">
     <option value="1A - American Light Lager"></option>
@@ -666,6 +667,44 @@
     <option value="34A - Commercial Specialty Beer"></option>
     <option value="34B - Mixed-Style Beer"></option>
     <option value="34C - Experimental Beer"></option>
+    <option value="X1 - Dorada Pampeana"></option>
+    <option value="X2 - IPA Argenta"></option>
+    <option value="X3 - Italian Grape Ale"></option>
+    <option value="X4 - Catharina Sour"></option>
+    <option value="X5 - New Zealand Pilsner"></option>
+    <option value="M1A - Dry Mead"></option>
+    <option value="M1B - Semi-Sweet Mead"></option>
+    <option value="M1C - Sweet Mead"></option>
+    <option value="M2A - Cyser"></option>
+    <option value="M2B - Pyment"></option>
+    <option value="M2C - Berry Mead"></option>
+    <option value="M2D - Stone Fruit Mead"></option>
+    <option value="M2E - Other Fruit Mead"></option>
+    <option value="M3A - Metheglin"></option>
+    <option value="M3B - Vegetable Mead"></option>
+    <option value="M3C - Fruit and Spice Mead"></option>
+    <option value="M4A - Braggot"></option>
+    <option value="M4B - Bochet"></option>
+    <option value="M4C - Polish Mead"></option>
+    <option value="M4D - Wood-Aged Mead"></option>
+    <option value="M4E - Barrel-Aged Mead"></option>
+    <option value="M4F - Experimental Mead"></option>
+    <option value="C1A - Common Cider"></option>
+    <option value="C1B - Heirloom Cider"></option>
+    <option value="C1C - English Cider"></option>
+    <option value="C1D - French Cider"></option>
+    <option value="C1E - Spanish Cider"></option>
+    <option value="C2A - New England Cider"></option>
+    <option value="C2B - Applewine"></option>
+    <option value="C2C - Ice Cider"></option>
+    <option value="C2D - Fire Cider"></option>
+    <option value="C3A - Fruit Cider"></option>
+    <option value="C3B - Spiced Cider"></option>
+    <option value="C3C - Experimental Cider"></option>
+    <option value="C4A - Common Perry"></option>
+    <option value="C4B - Heirloom Perry"></option>
+    <option value="C4C - Ice Perry"></option>
+    <option value="C4D - Experimental Perry"></option>
   </datalist>
 
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
