@@ -109,14 +109,19 @@ _STYLE_READY_DAYS: dict[str, int] = {
     "23": 180, "23A": 28, "23G": 28,
     "24": 28, "25": 35, "25C": 49, "26": 35, "26C": 56, "26D": 70, "27": 35,
     "28": 180, "28D": 28, "29": 42, "30": 42, "31": 35, "32": 42, "33": 90, "34": 42,
+    "X1": 21, "X2": 21, "X3": 42, "X4": 28, "X5": 42,
 }
 LAGER_READY_DAYS = 42
 DEFAULT_READY_DAYS = 35
 _STYLE_CODE_RE = re.compile(r"^\s*(\d{1,2})\s*([A-Za-z])?\b")
+_LOCAL_STYLE_RE = re.compile(r"^\s*(X[1-5])\b", re.IGNORECASE)  # BJCP Appendix B
 
 
 def style_ready_days(style: str | None) -> int:
     """Estimated brew-to-ready days for a BJCP style such as '5D - German Pils'."""
+    local = _LOCAL_STYLE_RE.match(style or "")
+    if local:
+        return _STYLE_READY_DAYS[local.group(1).upper()]
     match = _STYLE_CODE_RE.match(style or "")
     if not match:
         return DEFAULT_READY_DAYS

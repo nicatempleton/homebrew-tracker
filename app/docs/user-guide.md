@@ -37,6 +37,7 @@ Each competition card has **+ Add Beers** and **Edit**. Everything else is under
 
 Click **+ Beer**, or **+ Add Beers** on a competition card.
 
+- **BJCP Style**: start typing a code or name and pick from the list. It has every BJCP 2021 style, including the local styles X1 to X5 (such as X4 Catharina Sour). You can also type your own.
 - **Beer Status** moves through Planned, Brewing, Conditioning and Packaged. It is shared by every competition the beer is in.
 - **Batch Number** must be unique. Leave it blank if you don't number batches.
 - **Bottles Packaged**: how many bottles you filled. When you set a beer to Packaged without a count, the app asks for one.

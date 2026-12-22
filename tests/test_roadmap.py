@@ -40,6 +40,10 @@ class TestLogic(unittest.TestCase):
         self.assertEqual(style_ready_days("21C - Hazy IPA"), 14)
         self.assertEqual(style_ready_days("22C - American Barleywine"), 120)
         self.assertEqual(style_ready_days("27 - Historical Beer: Gose"), 35)
+        self.assertEqual(style_ready_days("X2 - IPA Argenta"), 21)
+        self.assertEqual(style_ready_days("x4 - Catharina Sour"), 28)
+        self.assertEqual(style_ready_days("X5 - New Zealand Pilsner"), 42)
+        self.assertEqual(style_ready_days("X9 - Unknown"), 35)
         self.assertEqual(style_ready_days(""), 35)
         self.assertEqual(style_ready_days("My own thing"), 35)
 

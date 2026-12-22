@@ -2028,6 +2028,8 @@
 
   // The style's estimated ready time, as the placeholder of the ready-time box.
   function estimateReadyDays(style) {
+    const local = /^\s*(X[1-5])\b/i.exec(style || ""); // BJCP Appendix B local styles
+    if (local) return { X1: 21, X2: 21, X3: 42, X4: 28, X5: 42 }[local[1].toUpperCase()];
     const m = /^\s*(\d{1,2})\s*([A-Za-z])?\b/.exec(style || "");
     if (!m) return 35;
     const n = Number(m[1]);

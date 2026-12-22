@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.2 (2026-12-22)
+
+### Fixed
+
+- The BJCP style list now includes the five 2021 local styles (Appendix B): X1 Dorada Pampeana, X2 IPA Argenta, X3 Italian Grape Ale, X4 Catharina Sour and X5 New Zealand Pilsner. Each has its own ready-time estimate for the brew-by date.
+
 ## 1.7.1 (2026-12-22)
 
 ### Fixed
