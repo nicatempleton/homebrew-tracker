@@ -49,6 +49,11 @@
     tabResults: document.getElementById("tabResults"),
     compEntered: document.getElementById("compEntered"),
     compPaid: document.getElementById("compPaid"),
+    compJudging: document.getElementById("compJudging"),
+    compJudgingOnly: document.getElementById("compJudgingOnly"),
+    compJudgingDays: document.getElementById("compJudgingDays"),
+    compJudgingDaysField: document.getElementById("compJudgingDaysField"),
+    btnAddJudgingDay: document.getElementById("btnAddJudgingDay"),
     compEntryFee: document.getElementById("compEntryFee"),
     compBottles: document.getElementById("compBottles"),
     compShippingCost: document.getElementById("compShippingCost"),
@@ -206,11 +211,45 @@
     return map[status] || "badge-upcoming";
   }
 
+  // "Add to Google Calendar" for one judging day: an all-day event, opened prefilled in
+  // Google Calendar so the brewer only has to press Save.
+  function googleCalendarUrl(comp, day) {
+    const start = day.replaceAll("-", "");
+    const [y, m, d] = day.split("-").map(Number);
+    const end = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10).replaceAll("-", "");
+    const details = [`Judging at ${comp.name}`, safeUrl(comp.website_url) || ""].filter(Boolean).join("\n");
+    const params = new URLSearchParams({
+      action: "TEMPLATE",
+      text: `Judging: ${comp.name}`,
+      dates: `${start}/${end}`,
+      details,
+    });
+    if (comp.location) params.set("location", comp.location);
+    return `https://calendar.google.com/calendar/render?${params}`;
+  }
+
+  function judgingBarHtml(comp) {
+    if (!comp.judging) return "";
+    const days = comp.my_judging_days || [];
+    const dayHtml = days.length
+      ? days.map((day) => `
+          <span class="judging-day">${escapeHtml(formatDate(day))}
+            <a class="cal-link" href="${escapeHtml(googleCalendarUrl(comp, day))}" target="_blank" rel="noopener noreferrer"
+              title="Opens Google Calendar with this judging day filled in">+ Google Calendar</a></span>`).join("")
+      : `<span class="muted-small">No judging days yet. Edit the competition to add them.</span>`;
+    return `<div class="judging-bar"><strong>My judging days</strong>${dayHtml}</div>`;
+  }
+
   function formatDeliveryMethod(method) {
     return method === "dropoff" ? "Drop-off" : "Mail";
   }
 
   function formatCountdown(comp) {
+    if (comp.judging_only) {
+      const d = comp.days_to_next_judging;
+      if (d === null || d === undefined) return "Judged";
+      return d === 0 ? "Judging today" : d === 1 ? "Judging tomorrow" : `Judging in ${d} days`;
+    }
     if (comp.status === "Judged") return "Judged";
     if (comp.status === "Shipped") {
       return comp.days_to_judging !== null
@@ -417,7 +456,7 @@
     );
     const followups = openComps.filter((c) => c.needs_followup);
     const unpaid = openComps.filter(
-      (c) => c.entered && !c.paid && !["Shipped", "Judged"].includes(c.status) && !c.needs_followup
+      (c) => !c.judging_only && c.entered && !c.paid && !["Shipped", "Judged"].includes(c.status) && !c.needs_followup
     );
     const brew = state.beers.filter(
       (b) => b.status === "Planned" && b.brew_by && b.days_to_brew_by !== null && b.days_to_brew_by <= BREW_SOON_DAYS
@@ -680,7 +719,7 @@
         const menuItem = (action, label, extra = "", cls = "") =>
           `<button class="menu-item${cls}" type="button" role="menuitem" data-action="${action}" data-comp-id="${comp.id}"${extra}>${label}</button>`;
         const statusItems = [
-          comp.manual_status !== "shipped" && comp.status !== "Shipped" && comp.status !== "Judged"
+          !comp.judging_only && comp.manual_status !== "shipped" && comp.status !== "Shipped" && comp.status !== "Judged"
             ? menuItem("set-comp-status", "Mark Shipped", ' data-status="shipped"')
             : "",
           comp.manual_status !== "judged" && comp.status !== "Judged"
@@ -696,10 +735,10 @@
               aria-expanded="false" title="More actions">More ▾</button>
             <div class="menu hidden" role="menu">
               ${statusItems ? `<div class="menu-label">Status</div>${statusItems}<div class="menu-sep"></div>` : ""}
-              <div class="menu-label">Print</div>
+              ${comp.judging_only ? "" : `<div class="menu-label">Print</div>
               ${menuItem("print-list", "Bottling list", ' data-list="bottling"')}
               ${menuItem("print-list", "Packing list", ' data-list="packing"')}
-              <div class="menu-sep"></div>
+              <div class="menu-sep"></div>`}
               ${comp.archived
                 ? menuItem("unarchive-comp", "Unarchive")
                 : menuItem("archive-comp", "Archive")}
@@ -761,22 +800,24 @@
                     aria-expanded="${collapsed ? "false" : "true"}" title="${collapsed ? "Maximize: show the beer entries" : "Minimize: hide the beer entries"}">${collapsed ? "+" : "\u2212"}</button>
                   <h2 class="comp-title">${escapeHtml(comp.name)}</h2>
                   <span class="badge ${statusBadgeClass(comp.status)}">${escapeHtml(statusLabel(comp.status))}</span>
-                  <span class="badge badge-upcoming">${escapeHtml(deliveryLabel)}</span>
+                  ${comp.judging ? `<span class="badge badge-judging">${comp.judging_only ? "Judging only" : "Judging"}</span>` : ""}
+                  ${comp.judging_only ? "" : `<span class="badge badge-upcoming">${escapeHtml(deliveryLabel)}</span>`}
                   ${comp.archived ? `<span class="badge badge-archived" title="${escapeHtml(COMP_ARCHIVE_REASONS[comp.archive_reason] || "Archived")}">Archived</span>` : ""}
                   <span class="muted-small">${escapeHtml(formatCountdown(comp))}</span>
                 </div>
-                <div class="comp-flags">${flagBtn("entered", "Entered")}${flagBtn("paid", "Paid")}
+                ${comp.judging_only ? "" : `<div class="comp-flags">${flagBtn("entered", "Entered")}${flagBtn("paid", "Paid")}
                   ${costBits.length ? `<span class="muted-small">${costBits.join(" · ")}</span>` : ""}
-                </div>
+                </div>`}
                 ${metaItems ? `<div class="comp-meta">${metaItems}</div>` : ""}
               </div>
               <div class="comp-actions">
-                <button class="btn btn-secondary btn-sm" type="button" data-action="add-beers-for-comp" data-comp-id="${comp.id}">+ Add Beers</button>
+                ${comp.judging_only ? "" : `<button class="btn btn-secondary btn-sm" type="button" data-action="add-beers-for-comp" data-comp-id="${comp.id}">+ Add Beers</button>`}
                 <button class="btn btn-ghost btn-sm" type="button" data-action="edit-comp" data-comp-id="${comp.id}">Edit</button>
                 ${compMenu}
               </div>
             </div>
-            <div class="comp-dates-bar">
+            ${judgingBarHtml(comp)}
+            ${comp.judging_only ? "" : `<div class="comp-dates-bar">
               <div class="date-pill">
                 <strong>Package/Bottle (${comp.prep_lead_days}d lead)</strong>
                 <span>${escapeHtml(formatDate(comp.prep_date))}</span>
@@ -793,7 +834,7 @@
                 <strong>Judging Date</strong>
                 <span>${escapeHtml(formatDate(comp.judging_date))}</span>
               </div>
-            </div>
+            </div>`}
             ${
               comp.needs_followup
                 ? `<div class="comp-followup">Judging has passed and this was never marked shipped. Did you send it?
@@ -803,7 +844,7 @@
                 : ""
             }
             ${comp.notes ? `<div class="comp-notes">${escapeHtml(comp.notes)}</div>` : ""}
-            <div class="comp-entries">${entriesHtml}</div>
+            ${comp.judging_only && !compEntries.length ? "" : `<div class="comp-entries">${entriesHtml}</div>`}
           </article>
         `;
     };
@@ -953,7 +994,7 @@
   // Competitions a picker offers: not archived, plus any the form already uses.
   function pickableComps(...keepIds) {
     const keep = new Set(keepIds.filter((id) => id !== null && id !== undefined).map(Number));
-    return state.competitions.filter((c) => !c.archived || keep.has(c.id));
+    return state.competitions.filter((c) => !c.judging_only && (!c.archived || keep.has(c.id)));
   }
   const expandedGroups = new Set((() => {
     const v = loadStored(EXPANDED_GROUPS_KEY, []);
@@ -1184,6 +1225,7 @@
     { key: "ship", label: "Target ship / drop-off" },
     { key: "deadline", label: "Shipping / drop-off deadline" },
     { key: "judging", label: "Judging" },
+    { key: "myjudging", label: "I'm judging" },
     { key: "brew", label: "Brew by" },
   ];
 
@@ -1206,12 +1248,16 @@
 
   function calendarEventsFor(comp) {
     const dropoff = comp.delivery_method === "dropoff";
-    const events = [
+    // A competition only judged has nothing to package or ship.
+    const events = comp.judging_only ? [] : [
       { type: "prep", date: comp.prep_date, label: "Package/Bottle" },
       { type: "ship", date: comp.target_ship_date, label: dropoff ? "Drop off" : "Ship" },
       { type: "deadline", date: comp.shipping_deadline, label: dropoff ? "Drop-off deadline" : "Ship deadline" },
       { type: "judging", date: comp.judging_date, label: "Judging" },
     ];
+    for (const day of comp.judging ? comp.my_judging_days || [] : []) {
+      events.push({ type: "myjudging", date: day, label: "I'm judging" });
+    }
     return events.filter((ev) => ev.date);
   }
 
@@ -1670,6 +1716,9 @@
       els.compEntryFee.value = comp.entry_fee ?? "";
       els.compBottles.value = comp.bottles_per_entry ?? "";
       els.compShippingCost.value = comp.shipping_cost ?? "";
+      els.compJudging.checked = Boolean(comp.judging);
+      els.compJudgingOnly.checked = Boolean(comp.judging_only);
+      setJudgingDays(comp.my_judging_days || []);
     } else {
       els.compModalTitle.textContent = "Add Competition";
       els.compId.value = "";
@@ -1677,9 +1726,49 @@
       els.compShipDays.value = "5";
       els.compDeliveryMethod.value = "mail";
       els.compManualStatus.value = "auto";
+      setJudgingDays([]);
     }
+    syncJudgingForm();
     updateSchedulePreview();
     openModal(els.compModal);
+  }
+
+  // Judging days in the competition form: one date box per day.
+  function setJudgingDays(days) {
+    els.compJudgingDays.innerHTML = "";
+    (days.length ? days : [""]).forEach((day) => addJudgingDayInput(day));
+  }
+
+  function addJudgingDayInput(value = "") {
+    const wrap = document.createElement("span");
+    wrap.className = "judging-day-input";
+    wrap.innerHTML = `<input class="input" type="date" /><button class="btn btn-ghost btn-sm" type="button" title="Remove this day">×</button>`;
+    wrap.querySelector("input").value = value;
+    wrap.querySelector("button").addEventListener("click", () => {
+      wrap.remove();
+      if (!els.compJudgingDays.children.length) addJudgingDayInput();
+    });
+    els.compJudgingDays.appendChild(wrap);
+    return wrap.querySelector("input");
+  }
+
+  function judgingDayValues() {
+    return [...els.compJudgingDays.querySelectorAll("input")].map((i) => i.value).filter(Boolean);
+  }
+
+  // Judging only: nothing to ship, so the shipping fields are hidden and judging is implied.
+  function syncJudgingForm() {
+    const only = els.compJudgingOnly.checked;
+    if (only) els.compJudging.checked = true;
+    els.compJudging.disabled = only;
+    const judging = els.compJudging.checked;
+    els.compJudgingDaysField.classList.toggle("hidden", !judging);
+    els.compForm.classList.toggle("comp-form-judging-only", only);
+    els.compShipDeadline.required = !only;
+    // A first judging day defaults to the competition's judging date.
+    if (judging && !judgingDayValues().length && els.compJudgingDate.value) {
+      els.compJudgingDays.querySelector("input").value = els.compJudgingDate.value;
+    }
   }
 
   async function importCompetition() {
@@ -2217,7 +2306,7 @@
   // Competitions still to ship that have beers entered.
   function printableComps() {
     return state.competitions
-      .filter((c) => !c.archived && !["Shipped", "Judged"].includes(c.status))
+      .filter((c) => !c.archived && !c.judging_only && !["Shipped", "Judged"].includes(c.status))
       .filter((c) => state.entries.some((e) => e.competition_id === c.id && !["Shipped", "Judged"].includes(e.entry_status)))
       .sort((a, b) => String(a.target_ship_date || a.shipping_deadline).localeCompare(String(b.target_ship_date || b.shipping_deadline)));
   }
@@ -2792,6 +2881,8 @@
     [els.compShipDeadline, els.compPrepDays, els.compShipDays].forEach((input) => {
       input.addEventListener("input", updateSchedulePreview);
     });
+    [els.compJudging, els.compJudgingOnly].forEach((box) => box.addEventListener("change", syncJudgingForm));
+    els.btnAddJudgingDay.addEventListener("click", () => addJudgingDayInput().focus());
 
     els.compForm.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -2817,7 +2908,11 @@
         entry_fee: numOrNull(els.compEntryFee.value),
         bottles_per_entry: numOrNull(els.compBottles.value),
         shipping_cost: numOrNull(els.compShippingCost.value),
+        judging: els.compJudging.checked,
+        judging_only: els.compJudgingOnly.checked,
+        my_judging_dates: els.compJudging.checked ? judgingDayValues() : [],
       };
+      if (payload.judging_only) payload.shipping_deadline = "";
       try {
         if (id) {
           await apiRequest(`/api/competitions/${id}`, {

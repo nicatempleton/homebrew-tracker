@@ -59,8 +59,8 @@ def _event(uid: str, day: str, summary: str, description: str, stamp: str, url: 
 
 
 def build_calendar(competitions: list[dict[str, Any]], beers: list[dict[str, Any]]) -> str:
-    """All-day events for each competition's package, ship, deadline and judging dates, and
-    each beer's brew-by date. UIDs stay the same between downloads, so a subscribed
+    """All-day events for each competition's package, ship, deadline and judging dates, the
+    days the brewer judges, and each beer's brew-by date. UIDs stay the same between downloads, so a subscribed
     calendar updates events instead of adding copies."""
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lines = [
@@ -80,15 +80,20 @@ def build_calendar(competitions: list[dict[str, Any]], beers: list[dict[str, Any
             url = ""
         url = url.replace("\r", "").replace("\n", "")
         done = comp.get("status") in ("Shipped", "Judged")
+        judging_only = bool(comp.get("judging_only"))
         events = []
-        if not done:
+        # A competition only judged has nothing to package or ship.
+        if not done and not judging_only:
             events += [
                 ("prep", comp.get("prep_date"), f"Package/bottle: {name}"),
                 ("ship", comp.get("target_ship_date"), f"{'Drop off' if dropoff else 'Ship'}: {name}"),
                 ("deadline", comp.get("shipping_deadline"),
                  f"{'Drop-off' if dropoff else 'Shipping'} deadline: {name}"),
             ]
-        events.append(("judging", comp.get("judging_date"), f"Judging: {name}"))
+        if not judging_only:
+            events.append(("judging", comp.get("judging_date"), f"Judging: {name}"))
+        for day in (comp.get("my_judging_days") or []) if comp.get("judging") else []:
+            events.append((f"myjudging-{day.replace('-', '')}", day, f"I'm judging: {name}"))
         desc_parts = [f"Status: {comp.get('status', '')}"]
         if comp.get("location"):
             desc_parts.append(f"Location: {comp['location']}")
