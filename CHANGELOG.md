@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.1 (2026-12-22)
+
+### Fixed
+
+- Results: the **Most medals** tables no longer cut off the Medal Rate and Avg columns on a computer screen. The tables now sit two to a row.
+
+### Changed
+
+- README: screenshots retaken on 1.7.1.
+
 ## 1.7.0 (2026-12-21)
 
 ### Added
