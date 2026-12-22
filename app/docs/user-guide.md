@@ -10,7 +10,7 @@ The tracker has three building blocks:
 
 ## 1. Set up your brewer profile
 
-Click **Profile** at the top. Save your name, email, phone, mailing address, clubs, circuits, AHA member number, BJCP ID and MHP number. Each field has a ⧉ button that copies it, which saves typing when you fill in a registration form.
+Click **Profile** at the top. Save your name, email, phone, mailing address, clubs, circuits, AHA member number, BJCP ID and MHP number. Each field has a ⧉ button that copies it, which saves typing when you fill in a registration form. The links beside BJCP ID and MHP Number open your BJCP judge record and the Master Homebrewer Program score sheet page.
 
 ## 2. Add a competition
 
@@ -112,7 +112,7 @@ Open an entry with **Edit**.
 - **Score**: the final (consensus) score out of 50.
 - **Category Place**: 1st, 2nd or 3rd.
 - **Best of Show Place**: 1st, 2nd, 3rd, or HM 1st to 3rd. A Best of Show beer has usually won 1st in its category, so set both.
-- **Judge Score Sheets**: click **+ Judge sheet** once per judge and fill in aroma (out of 12), appearance (3), flavor (20), mouthfeel (5) and overall impression (10). The total adds up as you type. **Use average as score** copies the judges' average into Score.
+- **Judge Score Sheets**: the form starts with a row for each of two judges; click **+ Judge sheet** for more. Type just the judge's total (out of 50), or fill in aroma (out of 12), appearance (3), flavor (20), mouthfeel (5) and overall impression (10). When you fill in any of those, they set the total, which adds up as you type. **Use average as score** copies the judges' average into Score.
 - **Score Sheets**: attach the scanned sheets as PDF, PNG or JPG.
 
 ### Archived competitions

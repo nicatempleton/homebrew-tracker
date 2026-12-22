@@ -9,7 +9,7 @@ Fast, lightweight web application for tracking homebrew beer competitions: packa
 - **Batches grouped by beer** on the Beers tab, one row per beer that opens to show each batch, and **archived beers**: once a beer's competitions are judged or its bottles are gone it leaves the Beers tab and pickers (its results stay), with Show archived and Unarchive. Judged competitions are archived the same way, 14 days after judging once their results are in.
 - **Bottle inventory:** bottles in stock, reserved for upcoming competitions and free to enter, for each beer and in total.
 - **Scores and awards:** a score, a category place (1st to 3rd) and a separate Best of Show place (1st to 3rd, or an Honorable Mention ranked 1st to 3rd) for every entry, plus uploaded score sheets.
-- **BJCP breakdowns:** record each judge's aroma, appearance, flavor, mouthfeel and overall points, and use their average as the score.
+- **Judge scores:** record each judge's total, or their full BJCP breakdown (aroma, appearance, flavor, mouthfeel and overall), and use the judges' average as the score.
 - **Results tab:** medals, medal rate, average score, money spent and cost per medal, a score trend, most medals by beer, style and competition, and batch comparison for rebrews of the same beer.
 - **Reminders** for beers to package or ship, unpaid entries, and competitions past their judging date that were never marked Shipped or Judged.
 - **Judging:** mark competitions you judge, with or without entering beers, and add your judging days to your calendar.
@@ -69,10 +69,10 @@ See the [user guide](app/docs/user-guide.md) for how to use the tracker day to d
 
 ## Data Model (SQLite)
 
-- `competitions`: `id`, `name`, `organizer`, `location`, `website_url`, `shipping_deadline`, `judging_date`, `prep_lead_days`, `ship_lead_days`, `delivery_method` (`mail` | `dropoff`), `manual_status` (`auto` | `shipped` | `judged`), `notes`, `entered`, `paid` (0/1), `entry_fee`, `bottles_per_entry`, `shipping_cost`, `created_at`, `updated_at`
+- `competitions`: `id`, `name`, `organizer`, `location`, `website_url`, `shipping_deadline`, `judging_date`, `prep_lead_days`, `ship_lead_days`, `delivery_method` (`mail` | `dropoff`), `manual_status` (`auto` | `shipped` | `judged`), `notes`, `entered`, `paid` (0/1), `entry_fee`, `bottles_per_entry`, `shipping_cost`, `judging`, `judging_only` (0/1), `my_judging_dates` (comma-separated days), `created_at`, `updated_at`
 - `beers`: `id`, `name`, `bjcp_style`, `batch_notes`, `status` (`Planned` | `Brewing` | `Conditioning` | `Packaged`, shared by all its entries), `batch_number` (unique when given), `bottles_packaged`, `ready_days` (brew-to-ready days; blank uses a BJCP style estimate), `created_at`, `updated_at`. A beer is saved once and entered in any number of competitions; deleting a competition keeps its beers.
 - `entries` (one beer in one competition): `id`, `competition_id` (FK -> `competitions.id` ON DELETE CASCADE), `beer_id` (FK -> `beers.id`), `beer_name`, `bjcp_style`, `batch_notes` (a copy of the beer's fields, kept in step), `entry_status` (`Shipped` | `Judged` for this competition, otherwise a copy of the beer's `status`), `score` (0–50), `category_place` (`None` | `1st` | `2nd` | `3rd`) and `bos_place` (also `HM 1st` | `HM 2nd` | `HM 3rd`); HM category places from older data are kept, `award` (a one-value summary kept for older clients), `judge_notes`, `created_at`, `updated_at`
-- `judge_scores` (one judge's BJCP sheet): `id`, `entry_id` (FK -> `entries.id` ON DELETE CASCADE), `judge_name`, `aroma` (/12), `appearance` (/3), `flavor` (/20), `mouthfeel` (/5), `overall` (/10), `created_at`
+- `judge_scores` (one judge's BJCP sheet): `id`, `entry_id` (FK -> `entries.id` ON DELETE CASCADE), `judge_name`, `aroma` (/12), `appearance` (/3), `flavor` (/20), `mouthfeel` (/5), `overall` (/10), `total` (/50, used when a sheet has no section points), `created_at`
 - `app_settings`: `key`, `value`; holds the brewer profile as JSON
 - `score_sheets`: `id`, `entry_id` (FK -> `entries.id` ON DELETE CASCADE), `original_filename`, `stored_filename`, `mime_type`, `size_bytes`, `uploaded_at`
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.0 (2026-12-22)
+
+### Added
+
+- **Judge totals.** Record one total per judge when you don't have, or don't want to type in, the full BJCP breakdown. If any section points are filled in, they still set the total. The entry form now starts with two judge rows.
+- **Profile links** beside BJCP ID (your BJCP judge record) and MHP Number (the Master Homebrewer Program score sheet page).
+
+Both come from [KNW247's fork](https://github.com/KNW247/homebrew-tracker). Existing databases are upgraded automatically.
+
+### Changed
+
+- README: screenshots retaken on 1.8.0.
+
 ## 1.7.2 (2026-12-22)
 
 ### Fixed
