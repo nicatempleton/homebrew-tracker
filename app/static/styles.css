@@ -1177,6 +1177,8 @@ body {
 .judge-table td:first-child { width: 100%; }
 .judge-table td:first-child .input-sm { min-width: 110px; }
 .judge-total { font-weight: 700; text-align: center; }
+.judge-total input { width: 72px; font-weight: 700; text-align: center; }
+.judge-total input:disabled { opacity: 1; background: transparent; border-color: transparent; }
 
 .copy-field { display: flex; gap: 6px; align-items: flex-start; }
 .copy-field .input { flex: 1; }
@@ -1480,3 +1482,7 @@ tr.is-archived td:last-child { opacity: 1; }
 .cal-link { font-size: 0.78rem; white-space: nowrap; color: var(--accent); text-decoration: none; }
 .cal-link:hover { text-decoration: underline; }
 #btnAddJudgingDay { align-self: flex-start; width: auto; }
+
+/* Outside links next to a field label (BJCP judge record, MHP score sheets), styled like the comp cards' Website link. */
+.field-link, .field-link:link, .field-link:visited { margin-left: 8px; color: var(--accent); text-decoration: none; }
+.field-link:hover { text-decoration: underline; }

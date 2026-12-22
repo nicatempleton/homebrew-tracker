@@ -1922,7 +1922,7 @@
         }
         sel.value = value;
       }
-      state.editingJudges = (entry.judge_scores || []).map((j) => ({ ...j }));
+      state.editingJudges = withBlankJudges((entry.judge_scores || []).map((j) => ({ ...j })));
       els.entryBatchNotes.value = entry.batch_notes || "";
       els.entryJudgeNotes.value = entry.judge_notes || "";
       state.editingEntrySheets = [...(entry.score_sheets || [])];
@@ -1937,7 +1937,7 @@
         sel.querySelectorAll("option[data-legacy]").forEach((o) => o.remove());
         sel.value = "None";
       }
-      state.editingJudges = [];
+      state.editingJudges = withBlankJudges([]);
       state.editingEntrySheets = [];
     }
     fillEntryBeerFields();
@@ -1946,9 +1946,20 @@
     openModal(els.entryModal);
   }
 
+  // A judge's total: the sum of the sections entered, or, with no sections, the total typed
+  // in on its own (most sheets are kept as one number per judge).
+  function judgeHasSections(j) {
+    return SECTIONS.some((sec) => j[sec.key] !== null && j[sec.key] !== undefined && j[sec.key] !== "");
+  }
   function judgeTotal(j) {
     const vals = SECTIONS.map((sec) => j[sec.key]).filter((v) => v !== null && v !== undefined && v !== "");
-    return vals.length ? vals.reduce((a, v) => a + Number(v), 0) : null;
+    if (vals.length) return vals.reduce((a, v) => a + Number(v), 0);
+    return j.total === null || j.total === undefined || j.total === "" ? null : Number(j.total);
+  }
+  // The entry form starts with two judge rows (the usual count); + Judge sheet adds more.
+  function withBlankJudges(list) {
+    while (list.length < 2) list.push({ judge_name: "" });
+    return list;
   }
 
   function renderJudgeRows() {
@@ -1963,12 +1974,13 @@
             (sec) => `<td><input class="input input-sm" type="number" min="0" max="${sec.max}" step="0.5" data-judge-field="${sec.key}"
               value="${j[sec.key] ?? ""}" aria-label="${sec.label} out of ${sec.max}" /></td>`
           ).join("")}
-          <td class="judge-total">${judgeTotal(j) ?? "—"}</td>
+          <td class="judge-total"><input class="input input-sm" type="number" min="0" max="50" step="0.5" data-judge-field="total"
+              value="${judgeHasSections(j) ? judgeTotal(j) : (j.total ?? "")}"${judgeHasSections(j) ? " disabled title=\"Worked out from the sections\"" : ""} aria-label="Total out of 50" placeholder="/50" /></td>
           <td><button class="btn btn-ghost btn-sm" type="button" data-judge-remove="${i}" title="Remove this sheet">×</button></td>
         </tr>`
           )
           .join("")
-      : `<tr><td colspan="8" class="muted-small">No judge sheets yet. Add one per judge to track aroma, appearance, flavor, mouthfeel and overall.</td></tr>`;
+      : `<tr><td colspan="8" class="muted-small">No judge sheets yet. Add one per judge: a total, or aroma, appearance, flavor, mouthfeel and overall.</td></tr>`;
     updateJudgeAvg();
   }
 
@@ -2736,8 +2748,13 @@
       const j = state.editingJudges[Number(row.getAttribute("data-judge-index"))];
       if (!j) return;
       j[input.getAttribute("data-judge-field")] = input.value;
-      const total = judgeTotal(j);
-      row.querySelector(".judge-total").textContent = total === null ? "—" : String(total);
+      if (input.getAttribute("data-judge-field") !== "total") {
+        const box = row.querySelector('[data-judge-field="total"]');
+        const fromSections = judgeHasSections(j);
+        box.disabled = fromSections;
+        box.title = fromSections ? "Worked out from the sections" : "";
+        box.value = fromSections ? String(judgeTotal(j)) : (j.total ?? "");
+      }
       updateJudgeAvg();
     });
     els.judgeRows.addEventListener("click", (e) => {
@@ -2963,6 +2980,8 @@
           .map((j) => ({
             judge_name: j.judge_name || "",
             ...Object.fromEntries(SECTIONS.map((sec) => [sec.key, numOrNull(j[sec.key])])),
+            // Sent only for a sheet kept without sections; with sections they decide the total.
+            total: judgeHasSections(j) ? null : numOrNull(j.total),
           })),
       };
       try {
