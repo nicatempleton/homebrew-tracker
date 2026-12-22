@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.0 (2026-12-21)
+
+### Added
+
+- **Judging.** Mark a competition **I'm judging** and add your judging days. The card shows each day with a **+ Google Calendar** link, and the days appear on the Calendar tab and in the `.ics` calendar feed.
+- **Judging only**, for a competition you judge without entering beers: no shipping deadline is needed, and it stays out of your competition counts, shipping dates, beer pickers and Results.
+
+The judging feature comes from [KNW247's fork](https://github.com/KNW247/homebrew-tracker). Existing databases are upgraded automatically.
+
+### Changed
+
+- README: screenshots retaken on 1.7.0.
+
 ## 1.6.2 (2026-12-19)
 
 ### Changed

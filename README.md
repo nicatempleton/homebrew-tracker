@@ -12,6 +12,7 @@ Fast, lightweight web application for tracking homebrew beer competitions: packa
 - **BJCP breakdowns:** record each judge's aroma, appearance, flavor, mouthfeel and overall points, and use their average as the score.
 - **Results tab:** medals, medal rate, average score, money spent and cost per medal, a score trend, most medals by beer, style and competition, and batch comparison for rebrews of the same beer.
 - **Reminders** for beers to package or ship, unpaid entries, and competitions past their judging date that were never marked Shipped or Judged.
+- **Judging:** mark competitions you judge, with or without entering beers, and add your judging days to your calendar.
 - **Calendar** tab and a `.ics` calendar feed you can subscribe to.
 - **Brewer profile** with your address, club and circuit memberships, AHA, BJCP and MHP numbers, each one click to copy into a registration form.
 - **Printable lists:** a bottling list and packing list for each competition, and all-beers bottling and shipping lists for the competitions you choose.
@@ -39,7 +40,7 @@ All data shown is made up.
 
 ![All Entries tab](docs/screenshots/entries.png)
 
-**Calendar:** package, ship, deadline, judging and brew-by dates for the month.
+**Calendar:** package, ship, deadline, judging and brew-by dates, and the days you're judging, for the month.
 
 ![Calendar tab](docs/screenshots/calendar.png)
 
