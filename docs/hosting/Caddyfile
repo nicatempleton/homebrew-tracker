@@ -1,0 +1,48 @@
+{
+	# Browsers don't say which site they want when the address is a plain IP.
+	default_sni {$SITE_ADDRESS}
+}
+
+{$SITE_ADDRESS} {
+	# Caddy gets and renews the HTTPS certificate by itself. Let's Encrypt only
+	# gives IP addresses certificates from its "shortlived" profile.
+	tls {
+		issuer acme {
+			profile {$CERT_PROFILE}
+		}
+	}
+
+	header X-Frame-Options SAMEORIGIN
+
+	# Calendar apps can't sign in, so the feed also has a secret address.
+	# It is read-only and shows nothing but the calendar.
+	@feed path /calendar-{$CALENDAR_KEY}.ics
+	handle @feed {
+		rewrite * /api/calendar.ics
+		reverse_proxy homebrew-tracker:8080
+	}
+
+	# Everything else needs the password.
+	handle {
+		basic_auth {
+			{$LOGIN_USER} {$LOGIN_HASH}
+		}
+
+		# Stop other websites from changing your data through your signed-in browser.
+		@otherSite {
+			not method GET HEAD OPTIONS
+			header Sec-Fetch-Site cross-site
+		}
+		@sameSite {
+			not method GET HEAD OPTIONS
+			header Sec-Fetch-Site same-site
+		}
+		respond @otherSite 403
+		respond @sameSite 403
+
+		# Shows the calendar feed's secret address, once you've signed in.
+		respond /calendar-link "Subscribe to this address in your calendar app: https://{$SITE_ADDRESS}/calendar-{$CALENDAR_KEY}.ics"
+
+		reverse_proxy homebrew-tracker:8080
+	}
+}

@@ -1,0 +1,43 @@
+# Homebrew Competition Tracker on a public server, behind Caddy, which adds
+# HTTPS and a password. install.sh sets this up. Instructions: docs/hosting.md
+services:
+  homebrew-tracker:
+    image: ghcr.io/nicatempleton/homebrew-tracker:${IMAGE_TAG:-1}
+    container_name: homebrew-tracker
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    # No "ports:" here on purpose. The app has no login of its own, so it must
+    # only be reachable through Caddy.
+    environment:
+      TZ: "${TZ:-America/Los_Angeles}"
+      MAX_UPLOAD_MB: "${MAX_UPLOAD_MB:-15}"
+    volumes:
+      # :Z lets the container use these on SELinux systems such as Fedora.
+      # Other systems ignore it.
+      - ./data:/app/data:Z
+      - ./uploads:/app/uploads:Z
+
+  caddy:
+    image: caddy:2
+    container_name: homebrew-tracker-caddy
+    restart: unless-stopped
+    depends_on:
+      - homebrew-tracker
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: "${SITE_ADDRESS:?Set SITE_ADDRESS in .env}"
+      CERT_PROFILE: "${CERT_PROFILE:-classic}"
+      LOGIN_USER: "${LOGIN_USER:?Set LOGIN_USER in .env}"
+      LOGIN_HASH: "${LOGIN_HASH:?Set LOGIN_HASH in .env}"
+      CALENDAR_KEY: "${CALENDAR_KEY:?Set CALENDAR_KEY in .env}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,Z
+      # Certificates are kept here, so they survive updates.
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
