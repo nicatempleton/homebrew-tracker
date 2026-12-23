@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1 (2026-12-22)
+
+### Added
+
+- **[Public hosting guide](docs/hosting.md)** for running the tracker on a rented server, written for people who have never used one. A script you paste into the host's create-server page installs everything, with HTTPS, a password, weekly backups and automatic updates. No domain name is needed.
+
 ## 1.8.0 (2026-12-22)
 
 ### Added

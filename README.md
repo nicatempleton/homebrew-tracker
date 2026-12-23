@@ -140,6 +140,10 @@ Set these in `.env`. All of them are optional.
 | `SQLITE_VFS` | `unix-dotfile` | How SQLite locks the database. The default also works when `data/` is on a network share (SMB/CIFS/NFS). Leave it alone unless you know you need something else. |
 | `IMAGE_TAG` | `latest` | Which published version of the app to run. `latest` is the newest release. |
 
+### Host it on the internet
+
+The app has no login of its own, so don't open its port to the internet. The [public hosting guide](docs/hosting.md) walks you through it: rent a small server, paste a short script into the sign-up wizard, and the tracker sets itself up with HTTPS and a password. You don't need a domain name.
+
 ### Backups
 
 - In the app, choose **Export / Backup**, then **Full ZIP Backup**. It downloads a ZIP with the database, a JSON export and every uploaded score sheet. Keep a copy somewhere other than this computer.

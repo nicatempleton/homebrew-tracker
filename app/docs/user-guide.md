@@ -136,7 +136,7 @@ The **Results** tab shows:
 
 The **Calendar** tab shows every date by month, including brew-by dates and the days you're judging. Click an event to open its competition or beer.
 
-To see the dates in your own calendar app, open **Export / Backup** and copy the **Calendar Feed** link. Add it as a subscribed calendar (in Google Calendar: Other calendars, From URL). Your calendar app must be able to reach the tracker's address. Events update as you change the tracker. Shipped and judged competitions keep only their judging date.
+To see the dates in your own calendar app, open **Export / Backup** and copy the **Calendar Feed** link. Add it as a subscribed calendar (in Google Calendar: Other calendars, From URL). Your calendar app must be able to reach the tracker's address. If your tracker is behind a login on a public host, see [Calendar feed](https://github.com/nicatempleton/homebrew-tracker/blob/main/docs/hosting.md#calendar-feed) in the hosting guide. Events update as you change the tracker. Shipped and judged competitions keep only their judging date.
 
 ## 9. Back up and export
 
