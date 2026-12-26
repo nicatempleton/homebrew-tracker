@@ -38,7 +38,7 @@ def parse_iso_date(value: str | None) -> date | None:
     return date.fromisoformat(value.strip())
 
 
-def _detect_magic_mime(head_bytes: bytes) -> str | None:
+def detect_magic_mime(head_bytes: bytes) -> str | None:
     if head_bytes.startswith(b"%PDF-"):
         return "application/pdf"
     if head_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -63,7 +63,7 @@ def validate_and_detect_upload(filename: str | None, head_bytes: bytes) -> tuple
         raise ValueError("Unsupported file type. Allowed extensions: PDF, PNG, JPG, JPEG.")
 
     expected_mime = ALLOWED_FILE_TYPES[ext]
-    detected_mime = _detect_magic_mime(head_bytes)
+    detected_mime = detect_magic_mime(head_bytes)
     if detected_mime != expected_mime:
         raise ValueError(
             f"File content does not match {ext.upper()} format. Upload a valid PDF, PNG, or JPG file."
@@ -192,6 +192,7 @@ def beer_archive_state(beer: dict[str, Any], beer_entries: list[dict[str, Any]],
 
     A beer set by hand stays as set. Otherwise it is archived once every competition it is
     entered in is judged, or once its counted bottles are all gone with none still needed.
+    An entry never marked Shipped wasn't sent, so a judged competition doesn't count for it.
     """
     mode = beer.get("archive_mode") or "auto"
     if mode == "archived":
@@ -199,7 +200,8 @@ def beer_archive_state(beer: dict[str, Any], beer_entries: list[dict[str, Any]],
     if mode == "active":
         return {"archived": False, "archive_reason": ""}
     judged = bool(beer_entries) and all(
-        e.get("entry_status") == "Judged" or e.get("competition_status") == "Judged"
+        e.get("entry_status") == "Judged"
+        or (e.get("entry_status") == "Shipped" and e.get("competition_status") == "Judged")
         for e in beer_entries
     )
     if judged:

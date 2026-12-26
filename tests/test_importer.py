@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -71,6 +72,30 @@ class TestImporter(unittest.TestCase):
         ):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 importer.validate_public_http_url(url)
+
+    def test_host_that_changes_its_address_is_not_reached(self) -> None:
+        def answers(*ips):
+            return [[(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 80))] for ip in ips]
+
+        # Public when checked, private by the time of the connection.
+        for scheme in ("http", "https"):
+            with (
+                self.subTest(scheme=scheme),
+                mock.patch.dict("os.environ", {}, clear=True),
+                mock.patch.object(importer.socket, "getaddrinfo", side_effect=answers("93.184.216.34", "127.0.0.1")),
+                mock.patch.object(importer.socket, "create_connection") as connect,
+                self.assertRaisesRegex(ValueError, "private or local"),
+            ):
+                importer.fetch_competition_html(f"{scheme}://rebind.test/")
+            connect.assert_not_called()
+
+        # And the connection goes to the address that was checked, not to the name.
+        with (
+            mock.patch.object(importer.socket, "getaddrinfo", side_effect=answers("93.184.216.34")),
+            mock.patch.object(importer.socket, "create_connection") as connect,
+        ):
+            importer._create_public_connection(("example.test", 80), 5)
+        connect.assert_called_once_with(("93.184.216.34", 80), 5, None)
 
     def test_read_timeout_is_reported(self) -> None:
         opener = mock.Mock()

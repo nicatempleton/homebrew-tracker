@@ -12,6 +12,7 @@ import uuid
 import zipfile
 from collections import defaultdict
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -43,6 +44,7 @@ from app.logic import (
     compute_competition_fields,
     compute_metrics,
     compute_summary,
+    detect_magic_mime,
     entry_places,
     is_medal,
     judge_sheet_total,
@@ -54,6 +56,8 @@ BEER_STATUSES = db.BEER_STATUSES
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 # A full ZIP backup holds every score sheet, so it may be far larger than one upload.
 RESTORE_MAX_BYTES = 2 * 1024 * 1024 * 1024
+# Each file may be up to MAX_UPLOAD_MB, so this also bounds what one upload can store.
+MAX_SHEETS_PER_UPLOAD = 20
 
 _ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 
@@ -365,12 +369,32 @@ class EntryPayload(BaseModel):
         return self
 
 
-def _unlink_stored_files(upload_dir: Path, filenames: list[str]) -> None:
+def _stored_file(upload_dir: Path, name: str) -> Path | None:
+    """The stored score sheet file, or None if it is missing or outside the upload folder."""
     resolved_dir = upload_dir.resolve()
+    candidate = (resolved_dir / name).resolve()
+    return candidate if candidate.parent == resolved_dir and candidate.is_file() else None
+
+
+def _unlink_stored_files(upload_dir: Path, filenames: list[str]) -> None:
     for name in filenames:
-        candidate = (resolved_dir / name).resolve()
-        if candidate.parent == resolved_dir and candidate.is_file():
-            candidate.unlink(missing_ok=True)
+        path = _stored_file(upload_dir, name)
+        if path:
+            path.unlink(missing_ok=True)
+
+
+def _csv_text(value: Any) -> Any:
+    """Keep a spreadsheet from running text that starts like a formula."""
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
+def _check_restored(settings: Settings, db_path: Path) -> None:
+    """Load everything the app shows from a database about to go live. Raises if it can't."""
+    state = _load_full_state(replace(settings, db_path=db_path, sqlite_vfs=""))
+    json.dumps(state, allow_nan=False)
+    build_calendar(state["competitions"], state["beers"])
 
 
 def _load_full_state(settings: Settings) -> dict[str, Any]:
@@ -550,8 +574,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     def create_competition(payload: CompetitionPayload) -> dict[str, Any]:
         with db.get_connection(settings.db_path, settings.sqlite_vfs) as conn:
             comp_id = db.insert_competition(conn, payload.model_dump())
-            comp = db.fetch_competition(conn, comp_id)
-        return compute_competition_fields(comp, [], settings.today())  # type: ignore[arg-type]
+        return _find(_load_full_state(settings)["competitions"], comp_id, "Competition")
 
     @application.post("/api/competitions/import")
     def import_competition(payload: CompetitionImportPayload) -> dict[str, Any]:
@@ -741,10 +764,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                         status_code=409, detail="That beer is already entered in this competition"
                     )
             entry_id = db.insert_entry(conn, payload.model_dump())
-            entry = db.fetch_entry(conn, entry_id)
-        assert entry is not None
-        entry["score_sheets"] = []
-        return entry
+        return _find(_load_full_state(settings)["entries"], entry_id, "Entry")
 
     @application.put("/api/entries/{entry_id}")
     def update_entry(entry_id: int, payload: EntryPayload) -> dict[str, Any]:
@@ -783,7 +803,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         return {"deleted": True, "removed_files": len(stored_files)}
 
     @application.post("/api/entries/{entry_id}/score-sheets", status_code=201)
-    async def upload_score_sheets(
+    def upload_score_sheets(
         entry_id: int,
         files: list[UploadFile] = File(...),
     ) -> list[dict[str, Any]]:
@@ -793,6 +813,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
         if not files:
             raise HTTPException(status_code=400, detail="No files provided")
+        if len(files) > MAX_SHEETS_PER_UPLOAD:
+            raise HTTPException(
+                status_code=413, detail=f"Upload at most {MAX_SHEETS_PER_UPLOAD} score sheets at a time"
+            )
 
         saved_temp_files: list[tuple[Path, str, str, str, int]] = []
         written_paths: list[Path] = []
@@ -800,7 +824,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
         try:
             for upload in files:
-                first_chunk = await upload.read(65536)
+                first_chunk = upload.file.read(65536)
                 if not first_chunk:
                     raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
@@ -824,7 +848,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                 with dest_path.open("wb") as out_file:
                     out_file.write(first_chunk)
                     while True:
-                        chunk = await upload.read(65536)
+                        chunk = upload.file.read(65536)
                         if not chunk:
                             break
                         total_size += len(chunk)
@@ -844,11 +868,14 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             raise
         finally:
             for upload in files:
-                await upload.close()
+                upload.file.close()
 
         created: list[dict[str, Any]] = []
         try:
             with db.get_connection(settings.db_path, settings.sqlite_vfs) as conn:
+                # The entry may have been deleted while the files were being saved.
+                if not db.fetch_entry(conn, entry_id):
+                    raise HTTPException(status_code=404, detail="Entry not found")
                 for _path, original_name, stored_name, mime_type, total_size in saved_temp_files:
                     sheet = db.insert_score_sheet(
                         conn,
@@ -879,15 +906,18 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         if not sheet:
             raise HTTPException(status_code=404, detail="Score sheet not found")
 
-        resolved_dir = settings.upload_dir.resolve()
-        file_path = (resolved_dir / sheet["stored_filename"]).resolve()
-        if file_path.parent != resolved_dir or not file_path.is_file():
+        file_path = _stored_file(settings.upload_dir, sheet["stored_filename"])
+        if file_path is None:
             raise HTTPException(status_code=404, detail="Score sheet file missing from storage")
 
-        disposition = "attachment" if download else "inline"
+        # Go by what the file is, not by the type on record: anything but a PDF or an image
+        # (HTML, say) must never open as a page of this app.
+        with file_path.open("rb") as fh:
+            mime_type = detect_magic_mime(fh.read(16))
+        disposition = "inline" if mime_type and not download else "attachment"
         return FileResponse(
             path=file_path,
-            media_type=sheet["mime_type"],
+            media_type=mime_type or "application/octet-stream",
             filename=sheet["original_filename"],
             content_disposition_type=disposition,
             headers={"X-Content-Type-Options": "nosniff"},
@@ -906,9 +936,8 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     def export_json() -> Response:
         state = _load_full_state(settings)
         stamp = settings.today().strftime("%Y%m%d")
-        payload = json.dumps(state, indent=2)
         return JSONResponse(
-            content=json.loads(payload),
+            content=state,
             headers={
                 "Content-Disposition": f'attachment; filename="homebrew-tracker-{stamp}.json"'
             },
@@ -955,7 +984,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                 for j in entry.get("judge_scores", []) if j["total"] is not None
             )
             writer.writerow(
-                [
+                _csv_text(cell) for cell in [
                     entry["id"],
                     entry.get("beer_id", ""),
                     comp.get("name", entry.get("competition_name", "")),
@@ -990,21 +1019,22 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
     @application.get("/api/backup")
     def download_backup() -> FileResponse:
-        state = _load_full_state(settings)
         stamp = settings.today().strftime("%Y%m%d")
         tmp_dir = Path(tempfile.mkdtemp(prefix="hb-backup-"))
         db_snap = tmp_dir / "homebrew.db"
         zip_path = tmp_dir / f"homebrew-tracker-backup-{stamp}.zip"
 
         db.create_sqlite_backup(settings.db_path, db_snap, settings.sqlite_vfs)
+        # Read the export from the snapshot, so both files in the ZIP hold the same data.
+        state = _load_full_state(replace(settings, db_path=db_snap, sqlite_vfs=""))
 
         with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             zf.write(db_snap, arcname="data/homebrew.db")
             zf.writestr("export.json", json.dumps(state, indent=2))
             for entry in state["entries"]:
                 for sheet in entry.get("score_sheets", []):
-                    src_file = settings.upload_dir / sheet["stored_filename"]
-                    if src_file.is_file():
+                    src_file = _stored_file(settings.upload_dir, sheet["stored_filename"])
+                    if src_file:
                         zf.write(src_file, arcname=f"uploads/{sheet['stored_filename']}")
 
         def _cleanup() -> None:
@@ -1037,7 +1067,8 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             try:
                 return await run_in_threadpool(
                     restore_from_upload,
-                    upload_path, work_dir, settings.db_path, settings.upload_dir, settings.sqlite_vfs
+                    upload_path, work_dir, settings.db_path, settings.upload_dir, settings.sqlite_vfs,
+                    lambda path: _check_restored(settings, path),
                 )
             except RestoreError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc

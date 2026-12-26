@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.8.2 (2026-12-27)
+
+### Security
+
+- Restoring a backup now checks every value and score sheet file, and brings back only the app's own tables. Before, a tampered backup could add a web page posing as a score sheet, put other files from the server into later backups, or stop the app from loading.
+- Score sheets open in the browser only when the file really is a PDF, PNG or JPG. Anything else is downloaded.
+- Import from URL connects only to the address it checked, so a site can't redirect it to your home network by changing its address in between.
+- The CSV export marks text that starts like a formula, so a spreadsheet doesn't run it.
+
+### Fixed
+
+- Upgrading or restoring a database from before beers were shared between competitions now keeps each beer's brewing status. It used to go back to Planned.
+- A beer never marked Shipped or Judged is no longer archived when its competition is judged.
+- Large score sheet uploads no longer hold up the rest of the app. One upload takes at most 20 files.
+- The two copies of the data in a ZIP backup always match, and a failed restore leaves no score sheet files behind.
+- The database can be kept in a folder with `#`, `?` or `%` in its name.
+- The API returns the same fields when a competition or entry is created as when it is read.
+
 ## 1.8.1 (2026-12-22)
 
 ### Added

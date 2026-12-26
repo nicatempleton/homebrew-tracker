@@ -277,6 +277,40 @@ class TestLogicAndDb(unittest.TestCase):
             self.assertIsNone(by_id[2]["score"])
 
 
+    def test_brewing_status_survives_upgrade_from_before_beers(self) -> None:
+        import sqlite3
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "pre-beers.db"
+            db.init_db(db_path)
+            conn = sqlite3.connect(str(db_path))
+            conn.executescript(
+                """
+                DROP INDEX idx_entries_beer_id;
+                ALTER TABLE entries DROP COLUMN beer_id;
+                DROP TABLE beers;
+                INSERT INTO competitions (id, name, shipping_deadline, created_at, updated_at)
+                    VALUES (1, 'A', '2027-01-15', 'x', 'x'), (2, 'B', '2027-01-21', 'x', 'x');
+                INSERT INTO entries (competition_id, beer_name, entry_status, created_at, updated_at) VALUES
+                    (1, 'Pils', 'Packaged', 'x', 'x'), (2, 'Pils', 'Planned', 'x', 'x'),
+                    (1, 'Stout', 'Judged', 'x', 'x'), (1, 'Porter', 'Brewing', 'x', 'x');
+                """
+            )
+            conn.commit()
+            conn.close()
+            db.init_db(db_path)
+            with db.get_connection(db_path) as dconn:
+                beers = {b["name"]: b["status"] for b in db.fetch_all_beers(dconn)}
+                stout = next(e for e in db.fetch_all_entries(dconn) if e["beer_name"] == "Stout")
+            self.assertEqual(beers, {"Pils": "Packaged", "Stout": "Packaged", "Porter": "Brewing"})
+            self.assertEqual(stout["entry_status"], "Judged")
+
+    def test_database_path_with_url_characters(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "a#b?c%20d" / "hb.db"
+            db.init_db(db_path)
+            self.assertTrue(db_path.is_file())
+
     def test_brewing_status_migrates_to_beers(self) -> None:
         import sqlite3
 

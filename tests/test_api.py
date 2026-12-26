@@ -71,6 +71,34 @@ class TestApi(unittest.TestCase):
         self.assertEqual(res.status_code, 413)
         self.assertEqual(list(self.upload_dir.iterdir()), [])
 
+    def test_too_many_files_or_a_deleted_entry_stores_nothing(self) -> None:
+        from app import db
+
+        entry_id = self._entry_id()
+        pdf = ("files", ("s.pdf", b"%PDF-1.7"))
+        res = self.client.post(f"/api/entries/{entry_id}/score-sheets", files=[pdf] * 21)
+        self.assertEqual(res.status_code, 413)
+        # The entry is there when the upload starts and gone when it is recorded.
+        with mock.patch.object(db, "fetch_entry", side_effect=[{"id": entry_id}, None]):
+            res = self.client.post(f"/api/entries/{entry_id}/score-sheets", files=[pdf])
+        self.assertEqual(res.status_code, 404)
+        self.assertEqual(list(self.upload_dir.iterdir()), [])
+
+    def test_csv_text_is_not_a_formula(self) -> None:
+        import csv
+        import io
+
+        comp_id = self._comp()
+        self.client.post("/api/entries", json={"competition_id": comp_id, "beer_name": "=1+1", "score": 38})
+        row = next(csv.DictReader(io.StringIO(self.client.get("/api/export/csv").text)))
+        self.assertEqual((row["beer_name"], row["score"]), ("'=1+1", "38.0"))
+
+    def test_create_returns_the_same_fields_as_the_lists(self) -> None:
+        comp = self.client.post("/api/competitions", json={"name": "Cup", "shipping_deadline": "2027-02-12"}).json()
+        self.assertEqual(comp, self.client.get("/api/competitions").json()[0])
+        entry = self.client.post("/api/entries", json={"competition_id": comp["id"], "beer_name": "Pils"}).json()
+        self.assertEqual(entry, self.client.get("/api/entries").json()[0])
+
     def test_dates_must_be_yyyy_mm_dd(self) -> None:
         for bad in ("20261201", "2026-W50-1", "2026-12-1"):
             res = self.client.post(

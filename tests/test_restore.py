@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import io
 import json
+import sqlite3
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 try:
     from fastapi.testclient import TestClient
 
+    from app import restore
     from app.config import Settings
     from app.main import create_app
 except (ImportError, RuntimeError) as exc:
@@ -133,6 +136,127 @@ class TestRestore(unittest.TestCase):
                 self.assertEqual(res.status_code, 400, res.text)
         self.assertEqual(len(self.client.get("/api/competitions").json()), 1)
         self.assertEqual(list(self.db_path.parent.glob("before-restore-*")), [])
+
+    def _edited_backup(self, sql: str, sheet: bytes = PDF) -> bytes:
+        """The current data as a ZIP backup, after running sql on its database."""
+        out = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(self.client.get("/api/backup").content)) as src:
+            work = self.root / "edited.db"
+            work.write_bytes(src.read("data/homebrew.db"))
+            conn = sqlite3.connect(work)
+            conn.executescript(sql)
+            conn.close()
+            with zipfile.ZipFile(out, "w") as dst:
+                dst.write(work, "data/homebrew.db")
+                for name in src.namelist():
+                    if name.startswith("uploads/"):
+                        dst.writestr(name, sheet)
+        return out.getvalue()
+
+    def test_score_sheets_must_be_pdf_or_image(self) -> None:
+        self._seed()
+        html = b"<script>alert(1)</script>"
+        res = self._restore("b.zip", self._edited_backup("UPDATE score_sheets SET mime_type = 'text/html'", html))
+        self.assertEqual(res.status_code, 400, res.text)
+        # A wrong type on record gives way to what the file really is.
+        res = self._restore("b.zip", self._edited_backup("UPDATE score_sheets SET mime_type = 'text/html'"))
+        self.assertEqual(res.status_code, 200, res.text)
+        sheet = self.client.get("/api/dashboard").json()["entries"][0]["score_sheets"][0]
+        self.assertEqual(sheet["mime_type"], "application/pdf")
+        # HTML already in the upload folder is only ever downloaded.
+        (self.upload_dir / sheet["stored_filename"]).write_bytes(html)
+        res = self.client.get(sheet["view_url"])
+        self.assertEqual(res.headers["content-type"], "application/octet-stream")
+        self.assertTrue(res.headers["content-disposition"].startswith("attachment"))
+
+    def test_score_sheet_name_cannot_point_at_another_file(self) -> None:
+        self._seed()
+        secret = self.root / "secret.txt"
+        secret.write_text("secret")
+        sql = f"UPDATE score_sheets SET stored_filename = '{secret}'"
+        self.assertEqual(self._restore("b.zip", self._edited_backup(sql)).status_code, 400)
+        # Nor does the backup follow such a name if a database already has one.
+        conn = sqlite3.connect(self.db_path)
+        conn.executescript(sql)
+        conn.close()
+        with zipfile.ZipFile(io.BytesIO(self.client.get("/api/backup").content)) as zf:
+            self.assertEqual(sorted(zf.namelist()), ["data/homebrew.db", "export.json"])
+
+    def test_invalid_values_are_refused(self) -> None:
+        self._seed()
+        export = self.client.get("/api/export/json").json()
+        for table, field, value in (
+            ("competitions", "entry_fee", "oops"),
+            ("competitions", "shipping_deadline", "soon"),
+            ("competitions", "prep_lead_days", 10**12),
+            ("competitions", "manual_status", "gone"),
+            ("competitions", "my_judging_dates", "2027-01-01,x"),
+            ("beers", "ready_days", 1.5),
+            ("entries", "score", float("nan")),
+            ("entries", "judge_notes", ["x"]),
+            ("entries", "competition_id", 999),
+            # Valid on its own, but the calendar can't go past the last day there is.
+            ("competitions", "shipping_deadline", "9999-12-31"),
+        ):
+            with self.subTest(field=field, value=value):
+                bad = json.loads(json.dumps(export))
+                bad[table][0][field] = value
+                res = self._restore("x.json", json.dumps(bad).encode())
+                self.assertEqual(res.status_code, 400, res.text)
+        for sql in (
+            "UPDATE competitions SET entry_fee = 'oops'",
+            "UPDATE beers SET name = x'ff00'",
+            "UPDATE entries SET score = 9e999",
+        ):
+            with self.subTest(sql=sql):
+                self.assertEqual(self._restore("b.zip", self._edited_backup(sql)).status_code, 400)
+        self.assertEqual(self.client.get("/api/dashboard").json()["entries"][0]["score"], 41)
+        self.assertEqual(list(self.db_path.parent.glob("before-restore-*")), [])
+
+    def test_only_the_apps_own_tables_are_restored(self) -> None:
+        self._seed()
+        res = self._restore("b.zip", self._edited_backup(
+            "CREATE TABLE extra (x); CREATE VIEW peek AS SELECT * FROM beers;"
+            "CREATE TRIGGER wipe AFTER INSERT ON beers BEGIN DELETE FROM competitions; END;"
+        ))
+        self.assertEqual(res.status_code, 200, res.text)
+        conn = sqlite3.connect(self.db_path)
+        names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}
+        conn.close()
+        self.assertFalse(names & {"extra", "peek", "wipe"})
+        self.assertEqual(len(self.client.get("/api/competitions").json()), 1)
+
+    def test_backup_from_before_beers_keeps_brewing_status(self) -> None:
+        self._seed()
+        res = self._restore("b.zip", self._edited_backup(
+            "DROP INDEX idx_entries_beer_id; ALTER TABLE entries DROP COLUMN beer_id; DROP TABLE beers;"
+            "UPDATE entries SET entry_status = 'Conditioning';"
+        ))
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(self.client.get("/api/beers").json()[0]["status"], "Conditioning")
+
+    def test_failed_swap_leaves_no_files_behind(self) -> None:
+        self._seed()
+        backup = self.client.get("/api/backup").content
+        self.client.delete("/api/beers")
+        self.assertEqual(list(self.upload_dir.iterdir()), [])
+        copied: list[int] = []
+        real_open = restore.db._open_sqlite
+
+        def fail_the_swap(path: Path, vfs: str = ""):
+            # Once the files are copied, the next database opened is the live one to replace.
+            if any(self.upload_dir.iterdir()):
+                copied.append(1)
+                raise sqlite3.OperationalError("disk full")
+            return real_open(path, vfs=vfs)
+
+        with (
+            mock.patch.object(restore.db, "_open_sqlite", side_effect=fail_the_swap),
+            self.assertRaises(sqlite3.OperationalError),
+        ):
+            self._restore("b.zip", backup)
+        self.assertEqual(copied, [1])
+        self.assertEqual(list(self.upload_dir.iterdir()), [])
 
     def test_zip_paths_cannot_escape_uploads(self) -> None:
         backup = self.client.get("/api/backup").content
