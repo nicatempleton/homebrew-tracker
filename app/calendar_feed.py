@@ -84,8 +84,9 @@ def build_calendar(competitions: list[dict[str, Any]], beers: list[dict[str, Any
         events = []
         # A competition only judged has nothing to package or ship.
         if not done and not judging_only:
+            if not comp.get("packed"):
+                events.append(("prep", comp.get("prep_date"), f"Package/bottle: {name}"))
             events += [
-                ("prep", comp.get("prep_date"), f"Package/bottle: {name}"),
                 ("ship", comp.get("target_ship_date"), f"{'Drop off' if dropoff else 'Ship'}: {name}"),
                 ("deadline", comp.get("shipping_deadline"),
                  f"{'Drop-off' if dropoff else 'Shipping'} deadline: {name}"),

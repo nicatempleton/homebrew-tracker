@@ -71,6 +71,7 @@
           <option value="Pack & Ship">Pack &amp; Ship</option>
           <option value="Prep Soon">Package Soon</option>
           <option value="Upcoming">Upcoming</option>
+          <option value="Packed">Packed</option>
           <option value="Shipped">Shipped</option>
           <option value="Judged">Judged</option>
         </select>
@@ -79,7 +80,8 @@
           <option value="Planned">Planned</option>
           <option value="Brewing">Brewing</option>
           <option value="Conditioning">Conditioning</option>
-          <option value="Packaged">Packaged</option>
+          <option value="Packaged">Packaged (bottled)</option>
+          <option value="Packed">Packed (ready to send)</option>
           <option value="Shipped">Shipped</option>
           <option value="Judged">Judged</option>
         </select>
@@ -192,6 +194,7 @@
             <span>Status Mode</span>
             <select id="compManualStatus" class="input">
               <option value="auto">Auto (calculated from dates &amp; entry statuses)</option>
+              <option value="packed">Marked Packed</option>
               <option value="shipped">Marked Shipped</option>
               <option value="judged">Marked Judged</option>
             </select>
@@ -264,7 +267,8 @@
           <label class="field">
             <span>In This Competition</span>
             <select id="entryCompStatus" class="input">
-              <option value="">Not shipped yet</option>
+              <option value="">Not packed yet</option>
+              <option value="Packed">Packed (boxed, ready to send)</option>
               <option value="Shipped">Shipped</option>
               <option value="Judged">Judged</option>
             </select>

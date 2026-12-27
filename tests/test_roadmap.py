@@ -65,6 +65,13 @@ class TestLogic(unittest.TestCase):
         shipped = compute_competition_fields({**COMP, "manual_status": "shipped"}, [], date(2027, 3, 21))
         self.assertFalse(shipped["needs_followup"])
 
+    def test_packed_until_the_deadline(self) -> None:
+        packed = {**COMP, "manual_status": "packed"}
+        for day, status in ((date(2027, 1, 1), "Packed"), (date(2027, 3, 1), "Packed"), (date(2027, 3, 5), "Overdue")):
+            out = compute_competition_fields(packed, [], day)
+            self.assertEqual((out["status"], out["packed"]), (status, True))
+        self.assertFalse(compute_competition_fields(COMP, [], date(2027, 1, 1))["packed"])
+
     def test_fee_and_bottle_totals(self) -> None:
         comp = {**COMP, "entry_fee": 12.5, "bottles_per_entry": 2, "entered": 1, "paid": 0}
         entries = [{"entry_status": "Planned"}, {"entry_status": "Planned"}]
@@ -110,6 +117,11 @@ class TestLogic(unittest.TestCase):
         sent_plan = compute_beer_plan({**packaged, "bottles_packaged": 10}, shipped, sent, today)
         self.assertEqual(
             (sent_plan["bottles_left"], sent_plan["bottles_reserved"], sent_plan["bottles_free"]), (5, 0, 5))
+        # Packed bottles are still here: in stock and reserved, with nothing left to brew for.
+        boxed = [{"competition_id": 1, "entry_status": "Packed"}]
+        boxed_plan = compute_beer_plan(packaged, boxed, comps, today)
+        self.assertEqual((boxed_plan["bottles_left"], boxed_plan["bottles_reserved"]), (4, 2))
+        self.assertIsNone(boxed_plan["brew_by"])
         self.assertEqual(plan["brew_by"], "2027-02-14")
         self.assertFalse(plan["ready_days_is_estimate"])
 
@@ -238,6 +250,12 @@ class TestCalendarAndGuide(unittest.TestCase):
         self.assertIn("UID:beer-7-brew@homebrew-tracker", ics)
         for line in ics.split("\r\n"):
             self.assertLessEqual(len(line.encode("utf-8")), 75)
+
+    def test_packed_comp_drops_only_packaging(self) -> None:
+        comp = compute_competition_fields({**COMP, "manual_status": "packed"}, [], date(2027, 3, 5))
+        text = build_calendar([comp], [])
+        self.assertNotIn("Package/bottle", text)
+        self.assertIn("Ship: ", text)
 
     def test_shipped_comp_keeps_only_judging(self) -> None:
         comp = compute_competition_fields({**COMP, "manual_status": "shipped"}, [], date(2027, 3, 5))
