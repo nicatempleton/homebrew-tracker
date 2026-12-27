@@ -25,6 +25,9 @@ class TestArchiveRule(unittest.TestCase):
         self.assertEqual(beer_archive_state({}, judged, open_plan)["archive_reason"], "judged")
         self.assertFalse(beer_archive_state({}, [], open_plan)["archived"])
         self.assertFalse(beer_archive_state({}, judged + [{"entry_status": "Shipped"}], open_plan)["archived"])
+        # The competition was judged, but this beer was never marked as sent to it.
+        unsent = [{"entry_status": "Brewing", "competition_status": "Judged"}]
+        self.assertFalse(beer_archive_state({}, unsent, open_plan)["archived"])
         gone = {"bottles_left": 0, "bottles_needed": 0}
         packaged = {"status": "Packaged"}
         self.assertEqual(beer_archive_state(packaged, [{"entry_status": "Shipped"}], gone)["archive_reason"], "bottles")

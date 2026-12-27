@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
+from urllib.parse import quote
 
 _DB_LOCK = threading.RLock()
 
@@ -162,7 +163,7 @@ def utc_now_iso() -> str:
 
 def _open_sqlite(db_path: Path, vfs: str = "unix-dotfile") -> sqlite3.Connection:
     if vfs:
-        uri = f"file:{db_path.resolve().as_posix()}?vfs={vfs}"
+        uri = f"file:{quote(db_path.resolve().as_posix())}?vfs={vfs}"
         return sqlite3.connect(uri, uri=True, check_same_thread=False)
     return sqlite3.connect(str(db_path), check_same_thread=False)
 
@@ -226,12 +227,13 @@ def init_db(db_path: Path, vfs: str = "unix-dotfile") -> None:
         if "beer_id" not in entry_cols:
             conn.execute("ALTER TABLE entries ADD COLUMN beer_id INTEGER REFERENCES beers(id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_entries_beer_id ON entries(beer_id)")
-        merged = migrate_entries_to_beers(conn)
-        if merged:
-            logger.info("Linked %d existing entries to shared beers", merged)
         beer_cols = {row["name"] for row in conn.execute("PRAGMA table_info(beers)").fetchall()}
         if "status" not in beer_cols:
             conn.execute("ALTER TABLE beers ADD COLUMN status TEXT NOT NULL DEFAULT 'Planned'")
+        merged = migrate_entries_to_beers(conn)
+        if merged:
+            logger.info("Linked %d existing entries to shared beers", merged)
+        if "status" not in beer_cols:
             moved = migrate_status_to_beers(conn)
             logger.info("Moved brewing status onto %d beers", moved)
         added = _add_missing_columns(conn)
@@ -303,8 +305,9 @@ BEER_STATUSES = ("Planned", "Brewing", "Conditioning", "Packaged")
 COMPETITION_ENTRY_STATUSES = ("Shipped", "Judged")
 
 
-def migrate_status_to_beers(conn: sqlite3.Connection) -> int:
-    """Give each beer the furthest brewing stage any of its entries reached.
+def migrate_status_to_beers(conn: sqlite3.Connection, only: set[int] | None = None) -> int:
+    """Give each beer (or just the beers in ``only``) the furthest brewing stage any of its
+    entries reached.
 
     An entry already Shipped or Judged counts as Packaged and keeps its own status. Every
     other entry of the beer then takes the beer's status. Returns how many beers were set.
@@ -314,7 +317,8 @@ def migrate_status_to_beers(conn: sqlite3.Connection) -> int:
     for row in conn.execute("SELECT beer_id, entry_status FROM entries WHERE beer_id IS NOT NULL"):
         st = row["entry_status"]
         r = rank["Packaged"] if st in COMPETITION_ENTRY_STATUSES else rank.get(st, 0)
-        best[int(row["beer_id"])] = max(r, best.get(int(row["beer_id"]), 0))
+        if only is None or int(row["beer_id"]) in only:
+            best[int(row["beer_id"])] = max(r, best.get(int(row["beer_id"]), 0))
     for beer_id, r in best.items():
         set_beer_status(conn, beer_id, BEER_STATUSES[r], touch=False)
     return len(best)
@@ -348,8 +352,8 @@ def migrate_entries_to_beers(conn: sqlite3.Connection) -> int:
     Entries with the same beer name, BJCP style and batch notes (ignoring case and extra
     spaces in the name and style) become one beer. Entries whose batch notes differ stay
     separate beers, so no batch notes are lost. An entry that matches a beer already in the
-    table joins it. Scores, awards, status, judge notes and
-    score sheets stay on each entry.
+    table joins it. A beer made here takes its brewing status from its entries. Scores,
+    awards, Shipped or Judged, judge notes and score sheets stay on each entry.
     """
     rows = conn.execute(
         "SELECT id, beer_name, bjcp_style, batch_notes, created_at FROM entries "
@@ -360,6 +364,7 @@ def migrate_entries_to_beers(conn: sqlite3.Connection) -> int:
     beer_ids: dict[tuple[str, str, str], int] = {}
     for beer in conn.execute("SELECT * FROM beers ORDER BY id DESC").fetchall():
         beer_ids[_beer_key(beer["name"], beer["bjcp_style"], beer["batch_notes"])] = int(beer["id"])
+    created: set[int] = set()
     for row in rows:
         key = _beer_key(row["beer_name"], row["bjcp_style"], row["batch_notes"])
         if key not in beer_ids:
@@ -371,7 +376,9 @@ def migrate_entries_to_beers(conn: sqlite3.Connection) -> int:
                  row["created_at"] or now, now),
             )
             beer_ids[key] = int(cur.lastrowid)
+            created.add(beer_ids[key])
         conn.execute("UPDATE entries SET beer_id = ? WHERE id = ?", (beer_ids[key], row["id"]))
+    migrate_status_to_beers(conn, created)
     return len(rows)
 
 

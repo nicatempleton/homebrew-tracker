@@ -38,6 +38,50 @@ class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def _create_public_connection(address, timeout=None, source_address=None):  # type: ignore[no-untyped-def]
+    """Like socket.create_connection, but only to a public address.
+
+    The name is looked up once and the connection goes to the addresses just checked, so a
+    host can't pass the check and then point its name at a private address.
+    """
+    host, port = address
+    error: OSError | None = None
+    for info in _public_addresses(host, port):
+        try:
+            return socket.create_connection(info[4][:2], timeout, source_address)
+        except OSError as exc:
+            error = exc
+    raise error or OSError("No address to connect to")
+
+
+class _PublicHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._create_connection = _create_public_connection
+
+
+class _PublicHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._create_connection = _create_public_connection
+
+
+# Behind a configured proxy the proxy looks up the name and connects, so the connection from
+# here goes to the proxy, which may well be on a private address.
+class _PublicHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):  # type: ignore[override]
+        if req.has_proxy():
+            return super().http_open(req)
+        return self.do_open(_PublicHTTPConnection, req)
+
+
+class _PublicHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):  # type: ignore[override]
+        if req.has_proxy() or getattr(req, "_tunnel_host", None):
+            return super().https_open(req)
+        return self.do_open(_PublicHTTPSConnection, req, context=self._context)
+
+
 def validate_public_http_url(raw_url: str) -> str:
     """Ensure URL is http/https and does not resolve to private, loopback, or link-local IPs."""
     url = raw_url.strip()
@@ -49,7 +93,12 @@ def validate_public_http_url(raw_url: str) -> str:
     if not hostname:
         raise ValueError("URL is missing a hostname.")
 
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    _public_addresses(hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
+    return url
+
+
+def _public_addresses(hostname: str, port: int) -> list[Any]:
+    """Look up a host, refusing it if any of its addresses isn't public."""
     try:
         addr_infos = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
     except socket.gaierror as exc:
@@ -72,7 +121,7 @@ def validate_public_http_url(raw_url: str) -> str:
         ):
             raise ValueError("Access to private or local network addresses is not allowed.")
 
-    return url
+    return addr_infos
 
 
 def fetch_competition_html(raw_url: str) -> tuple[str, str]:
@@ -83,7 +132,9 @@ def fetch_competition_html(raw_url: str) -> tuple[str, str]:
 def _fetch_text(raw_url: str, accept: str, allowed_types: tuple[str, ...]) -> tuple[str, str]:
     """Fetch a public URL safely, returning (final_url, body_text)."""
     url = validate_public_http_url(raw_url)
-    opener = urllib.request.build_opener(SafeRedirectHandler())
+    opener = urllib.request.build_opener(
+        SafeRedirectHandler(), _PublicHTTPHandler(), _PublicHTTPSHandler()
+    )
     req = urllib.request.Request(
         url,
         headers={

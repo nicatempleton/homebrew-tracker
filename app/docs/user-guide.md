@@ -54,7 +54,7 @@ Batches with the same beer name share one row on the Beers tab. Click the row to
 
 ### Archived beers
 
-A beer is archived on its own once every competition it is entered in is judged, or once all its counted bottles are gone and none are needed for a competition. You can also click **Archive** on any beer.
+A beer is archived on its own once every competition it is entered in is judged, or once all its counted bottles are gone and none are needed for a competition. A beer you never marked Shipped or Judged in a judged competition stays on the tab, since it was never sent. You can also click **Archive** on any beer.
 
 Archived beers are hidden from the Beers tab and from the beer pickers (**+ Add Beers** and the entry form). Their scores and medals still count on the Results tab and in the batch comparison. Tick **Show archived** above the beer list to see them, and click **Unarchive** to bring one back. Entering a beer in a new competition also brings it back.
 
@@ -142,7 +142,7 @@ To see the dates in your own calendar app, open **Export / Backup** and copy the
 
 **Export / Backup** offers a full ZIP backup (database, JSON and score sheets), a JSON export and a CSV of all entries. Download a ZIP backup before updating the app.
 
-To restore, open **Export / Backup**, choose a .zip backup or a .json export under **Restore**, and click **Restore**. Everything in the tracker is replaced by the backup. Your data from just before is kept in the data folder as `before-restore-<date>-<time>.db`, so a restore by mistake can be undone. A ZIP brings back score sheet files too; a JSON export has no files, so its score sheets come back only if their files are still in the uploads folder.
+To restore, open **Export / Backup**, choose a .zip backup or a .json export under **Restore**, and click **Restore**. Everything in the tracker is replaced by the backup. Your data from just before is kept in the data folder as `before-restore-<date>-<time>.db`, so a restore by mistake can be undone. A ZIP brings back score sheet files too; a JSON export has no files, so its score sheets come back only if their files are still in the uploads folder. A backup with values the app can't use is refused, with a message naming the row, and nothing is changed.
 
 ## Tips
 
