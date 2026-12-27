@@ -8,9 +8,11 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-COMPETITION_MANUAL_STATUSES = ("auto", "shipped", "judged")
+COMPETITION_MANUAL_STATUSES = ("auto", "packed", "shipped", "judged")
 DELIVERY_METHODS = ("mail", "dropoff")
-ENTRY_STATUSES = ("Planned", "Brewing", "Conditioning", "Packaged", "Shipped", "Judged")
+# Packaged is the beer in its bottles; Packed is the entry boxed up with its paperwork and
+# shipping label, waiting to be sent.
+ENTRY_STATUSES = ("Planned", "Brewing", "Conditioning", "Packaged", "Packed", "Shipped", "Judged")
 AWARDS = ("None", "1st", "2nd", "3rd", "HM", "BOS")
 PLACES = ("None", "1st", "2nd", "3rd", "HM", "HM 1st", "HM 2nd", "HM 3rd")
 MEDAL_PLACES = ("1st", "2nd", "3rd")
@@ -21,7 +23,7 @@ SCORE_SECTIONS = {"aroma": 12, "appearance": 3, "flavor": 20, "mouthfeel": 5, "o
 FOLLOWUP_DAYS_WITHOUT_JUDGING_DATE = 14
 # A judged competition with every result in is archived this many days after judging.
 COMPETITION_ARCHIVE_DAYS = 14
-COMPETITION_BADGES = ("Prep Soon", "Pack & Ship", "Shipped", "Judged", "Overdue", "Upcoming")
+COMPETITION_BADGES = ("Prep Soon", "Pack & Ship", "Packed", "Shipped", "Judged", "Overdue", "Upcoming")
 
 ALLOWED_FILE_TYPES: dict[str, str] = {
     ".pdf": "application/pdf",
@@ -143,7 +145,7 @@ def compute_beer_plan(
     """Brew-by date and bottle counts for a beer.
 
     beer_entries are the beer's entries; comps maps competition id to its computed fields.
-    The brew-by date is the earliest target ship date of a competition still to ship, less
+    The brew-by date is the earliest target ship date of a competition still to pack, less
     the beer's ready time. A beer still Planned after that date is late. Bottles packaged,
     less those sent with entries now Shipped or Judged, are the bottles left.
     """
@@ -162,7 +164,10 @@ def compute_beer_plan(
             continue
         if comp.get("needs_followup"):
             continue
+        # Packed bottles haven't left yet, so they stay in stock and reserved.
         bottles_needed += per_entry
+        if entry.get("entry_status") == "Packed" or comp.get("packed"):
+            continue
         by = date.fromisoformat(comp["target_ship_date"]) - timedelta(days=ready_days)
         brew_by = by if brew_by is None or by < brew_by else brew_by
     packaged = beer.get("bottles_packaged")
@@ -285,6 +290,11 @@ def compute_competition_fields(
         e["entry_status"] in ("Shipped", "Judged") for e in entries
     )
 
+    # Boxed up but not sent: packed by hand, or every entry packed or already on its way.
+    packed = manual_status == "packed" or (
+        bool(entries) and all(e["entry_status"] in ("Packed", "Shipped", "Judged") for e in entries)
+    )
+
     if comp.get("entered") is not None:
         comp = {**comp, "entered": bool(comp.get("entered")), "paid": bool(comp.get("paid"))}
     judging_only = bool(comp.get("judging_only"))
@@ -306,6 +316,8 @@ def compute_competition_fields(
             status = "Shipped"
     elif today > shipping_date:
         status = "Overdue"
+    elif packed:
+        status = "Packed"
     elif today >= target_ship_date:
         status = "Pack & Ship"
     elif today >= prep_date:
@@ -334,6 +346,7 @@ def compute_competition_fields(
             "days_to_target_ship": days_to_target_ship,
             "days_to_judging": days_to_judging,
             "status": status,
+            "packed": packed and not judging_only and status in ("Packed", "Overdue"),
             "entry_count": len(entries),
             "scored_count": len(scores),
             "avg_score": round(sum(scores) / len(scores), 2) if scores else None,

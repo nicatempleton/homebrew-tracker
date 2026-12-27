@@ -203,6 +203,7 @@
     const map = {
       "Prep Soon": "badge-prep-soon",
       "Pack & Ship": "badge-pack-ship",
+      Packed: "badge-packed",
       Shipped: "badge-shipped",
       Judged: "badge-judged",
       Overdue: "badge-overdue",
@@ -257,7 +258,7 @@
         : "Shipped";
     }
     const d = comp.days_remaining;
-    if (d < 0) return `${Math.abs(d)}d overdue`;
+    if (d < 0) return `${comp.packed ? "Packed, not sent · " : ""}${Math.abs(d)}d overdue`;
     if (d === 0) return "Ship due today";
     if (d === 1) return "1 day left to ship";
     return `${d} days left to ship`;
@@ -421,6 +422,7 @@
     if (cs["Overdue"]) compParts.push(`${cs["Overdue"]} overdue`);
     if (cs["Pack & Ship"]) compParts.push(`${cs["Pack & Ship"]} pack & ship`);
     if (cs["Prep Soon"]) compParts.push(`${cs["Prep Soon"]} package soon`);
+    if (cs["Packed"]) compParts.push(`${cs["Packed"]} packed`);
     if (cs["Shipped"]) compParts.push(`${cs["Shipped"]} shipped`);
     if (cs["Judged"]) compParts.push(`${cs["Judged"]} judged`);
     els.statCompsDetail.textContent = compParts.length ? compParts.join(" · ") : "No active competitions";
@@ -452,7 +454,11 @@
   function renderReminders() {
     const openComps = state.competitions.filter((c) => !c.archived);
     const urgent = openComps.filter(
-      (c) => ["Overdue", "Pack & Ship", "Prep Soon"].includes(c.status) && !c.needs_followup
+      (c) =>
+        !c.needs_followup &&
+        (["Overdue", "Pack & Ship", "Prep Soon"].includes(c.status) ||
+          // A packed box needs nothing until its ship date arrives.
+          (c.status === "Packed" && c.days_to_target_ship <= 0))
     );
     const followups = openComps.filter((c) => c.needs_followup);
     const unpaid = openComps.filter(
@@ -625,7 +631,7 @@
     if (judges.length) {
       scoreText += `<div class="muted-small" title="${escapeHtml(judges.map((j) => `${j.judge_name || "Judge"}: ${j.total}`).join(", "))}">${judges.length} judge sheet${judges.length === 1 ? "" : "s"} · avg ${Number(entry.judge_avg).toFixed(1)}</div>`;
     }
-    const lateFlag = entry.beer_brew_late && !["Shipped", "Judged"].includes(entry.entry_status)
+    const lateFlag = entry.beer_brew_late && !["Packed", "Shipped", "Judged"].includes(entry.entry_status)
       ? ` <span class="badge badge-overdue" title="Brew-by date ${escapeHtml(formatDate(entry.beer_brew_by))} has passed">Brew Late</span>`
       : "";
     const notesPreview = entry.judge_notes
@@ -650,7 +656,7 @@
           ${batchPreview}
         </td>
         <td>${escapeHtml(entry.bjcp_style) || '<span class="muted-small">—</span>'}</td>
-        <td><span class="badge badge-upcoming">${escapeHtml(entry.entry_status)}</span>${lateFlag}</td>
+        <td><span class="badge ${entry.entry_status === "Packed" ? "badge-packed" : "badge-upcoming"}">${escapeHtml(entry.entry_status)}</span>${lateFlag}</td>
         <td class="score-cell">${scoreText}${notesPreview}</td>
         <td>${awardBadge}</td>
         <td>${renderScoreSheetChips(entry)}</td>
@@ -719,6 +725,9 @@
         const menuItem = (action, label, extra = "", cls = "") =>
           `<button class="menu-item${cls}" type="button" role="menuitem" data-action="${action}" data-comp-id="${comp.id}"${extra}>${label}</button>`;
         const statusItems = [
+          !comp.judging_only && !comp.packed && comp.status !== "Shipped" && comp.status !== "Judged"
+            ? menuItem("set-comp-status", "Mark Packed", ' data-status="packed"')
+            : "",
           !comp.judging_only && comp.manual_status !== "shipped" && comp.status !== "Shipped" && comp.status !== "Judged"
             ? menuItem("set-comp-status", "Mark Shipped", ' data-status="shipped"')
             : "",
@@ -1908,9 +1917,9 @@
       els.entryCompetition.value = String(entry.competition_id);
       els.entryBeerName.value = entry.beer_name;
       els.entryStyle.value = entry.bjcp_style || "";
-      const shippedOrJudged = entry.entry_status === "Shipped" || entry.entry_status === "Judged";
-      els.entryCompStatus.value = shippedOrJudged ? entry.entry_status : "";
-      els.entryBeerStatus.value = shippedOrJudged ? "Packaged" : entry.entry_status || "Planned";
+      const packedOrLater = ["Packed", "Shipped", "Judged"].includes(entry.entry_status);
+      els.entryCompStatus.value = packedOrLater ? entry.entry_status : "";
+      els.entryBeerStatus.value = packedOrLater ? "Packaged" : entry.entry_status || "Planned";
       els.entryScore.value = entry.score !== null && entry.score !== undefined ? String(entry.score) : "";
       const places = entryPlaces(entry);
       // An unranked HM from older data stays choosable on that entry only.
@@ -2164,14 +2173,16 @@
     showToast("Score sheet deleted.");
   }
 
-  // Mark a competition Shipped, Judged or back to Auto. For Shipped or Judged, when some of its
+  // Mark a competition Packed, Shipped, Judged or back to Auto. Except for Auto, when some of its
   // beers aren't marked that way yet, ask whether to mark them too.
   async function setCompetitionStatus(compId, status) {
     const comp = state.competitions.find((c) => c.id === compId);
     let applyToEntries = false;
-    if (comp && (status === "shipped" || status === "judged")) {
-      const label = status === "shipped" ? "Shipped" : "Judged";
-      const skip = status === "shipped" ? ["Shipped", "Judged"] : ["Judged"];
+    const stages = ["Packed", "Shipped", "Judged"];
+    const stage = stages.findIndex((s) => s.toLowerCase() === status);
+    if (comp && stage >= 0) {
+      const label = stages[stage];
+      const skip = stages.slice(stage);
       const pending = state.entries.filter((e) => e.competition_id === compId && !skip.includes(e.entry_status));
       if (pending.length) {
         const n = pending.length;
@@ -2267,7 +2278,8 @@
       steps.push(`Shipping label on the box`);
       steps.push(`Tracking number ${blank}`);
     }
-    steps.push(`Mark Shipped in the tracker`);
+    steps.push("Mark Packed in the tracker");
+    steps.push(isDropoff ? "Dropped off, and marked Shipped in the tracker" : "Sent, and marked Shipped in the tracker");
     return `
       <h1>${isDropoff ? "Drop-off list" : "Packing list"}</h1>
       <h2>${escapeHtml(comp.name)}</h2>

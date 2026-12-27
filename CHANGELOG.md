@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.0 (2026-12-27)
+
+### Added
+
+- **Packed status** for entries that are boxed up with their paperwork and shipping label, ready to send or drop off. Choose **Mark Packed** under **More ▾** on a competition to mark it and its beers, or set **In This Competition** to Packed on one entry. A competition whose entries are all packed shows as Packed on its own.
+- A packed competition leaves the reminders until its Pack & Ship date arrives. Its bottles stay in stock and reserved until you mark it Shipped.
+- Both status filters have Packed, and the printed packing list has a step for it.
+
+### Changed
+
+- README: screenshots retaken on 1.9.0.
+
 ## 1.8.2 (2026-12-27)
 
 ### Security

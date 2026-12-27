@@ -17,6 +17,8 @@
   --info-soft: rgba(75, 156, 255, 0.16);
   --warn: #f0b429;
   --warn-soft: rgba(240, 180, 41, 0.18);
+  --teal: #2fc4c4;
+  --teal-soft: rgba(47, 196, 196, 0.16);
   --purple: #b07cff;
   --purple-soft: rgba(176, 124, 255, 0.18);
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
@@ -42,6 +44,8 @@
   --info-soft: rgba(34, 111, 214, 0.12);
   --warn: #b67b08;
   --warn-soft: rgba(182, 123, 8, 0.14);
+  --teal: #0b7f86;
+  --teal-soft: rgba(11, 127, 134, 0.12);
   --purple: #7842cc;
   --purple-soft: rgba(120, 66, 204, 0.12);
   --shadow: 0 8px 24px rgba(31, 36, 44, 0.08);
@@ -463,6 +467,7 @@ body {
 
 .badge-prep-soon { background: var(--info-soft); color: var(--info); }
 .badge-pack-ship { background: var(--warn-soft); color: var(--warn); }
+.badge-packed { background: var(--teal-soft); color: var(--teal); }
 .badge-shipped { background: var(--purple-soft); color: var(--purple); }
 .badge-judged { background: var(--success-soft); color: var(--success); }
 .badge-overdue { background: var(--danger-soft); color: var(--danger); }

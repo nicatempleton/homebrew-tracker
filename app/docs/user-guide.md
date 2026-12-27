@@ -25,7 +25,7 @@ Click **+ Competition**.
 
 If you decide not to enter a competition, delete it. There is no "skipped" status.
 
-Each competition card has **+ Add Beers** and **Edit**. Everything else is under **More ▾**: Mark Shipped, Mark Judged, Auto Status, the printable lists, Remove All Beers and Delete Competition.
+Each competition card has **+ Add Beers** and **Edit**. Everything else is under **More ▾**: Mark Packed, Mark Shipped, Mark Judged, Auto Status, the printable lists, Remove All Beers and Delete Competition.
 
 ### Judging
 
@@ -38,7 +38,7 @@ Each competition card has **+ Add Beers** and **Edit**. Everything else is under
 Click **+ Beer**, or **+ Add Beers** on a competition card.
 
 - **BJCP Style**: start typing a code or name and pick from the list. It has every BJCP 2021 style, including the local styles X1 to X5 (such as X4 Catharina Sour), plus mead (2026 guidelines, M1A to M4F) and cider and perry (2025 guidelines, C1A to C4D). If a competition still uses older guidelines, its codes may differ. You can also type your own.
-- **Beer Status** moves through Planned, Brewing, Conditioning and Packaged. It is shared by every competition the beer is in.
+- **Beer Status** moves through Planned, Brewing, Conditioning and Packaged. It is shared by every competition the beer is in. Packaged means the beer is in its bottles. An entry boxed up for a competition is **Packed**, which is set on each competition ([Ship your entries](#5-ship-your-entries)).
 - **Batch Number** must be unique. Leave it blank if you don't number batches.
 - **Bottles Packaged**: how many bottles you filled. When you set a beer to Packaged without a count, the app asks for one.
 - To compare batches of the same recipe on the Results tab, give them the same beer name and different batch numbers.
@@ -75,12 +75,13 @@ Each competition card shows four dates: Package/Bottle, Pack & Ship, the deadlin
 - **Upcoming**: nothing to do yet.
 - **Package Soon**: the package/bottle date has arrived.
 - **Pack & Ship**: time to send it.
-- **Overdue**: the deadline passed and it isn't marked shipped.
+- **Packed**: boxed up with its paperwork and shipping label, ready to send or drop off.
+- **Overdue**: the deadline passed and it isn't marked shipped. If it's packed, the card says **Packed, not sent**.
 - **Shipped** and **Judged**: done, waiting for or holding results.
 
 The **Action Reminders** bar at the top lists what needs you now:
 
-- Competitions that are due to package, due to ship or overdue.
+- Competitions that are due to package, due to ship or overdue. A packed competition shows here once its Pack & Ship date arrives.
 - **Brew By** and **Brew Late**: a Planned beer must be brewed by its brew-by date to be ready for its earliest competition. The brew-by date is that competition's Pack & Ship date less the beer's ready time.
 - **Bottles Short**: a beer has fewer bottles in stock than its competitions have reserved.
 - **Not Paid**: a competition marked Entered but not Paid.
@@ -103,7 +104,9 @@ To plan several competitions at once, click **Print Lists…** on the **Beers** 
 - **Bottling List**: every beer to bottle across those competitions, with its earliest bottle-by date, the bottles each competition needs, the bottles in stock and how many are left to fill.
 - **Shipping List**: each competition's beers with a box per bottle to tick as you pack, plus the total number of bottles.
 
-When it's sent, choose **Mark Shipped** under **More ▾**. If any of its beers aren't marked Shipped yet, the tracker asks whether to mark them too (OK marks the beers, Cancel marks only the competition). **Mark Judged** asks the same way. You can also set **In This Competition** to Shipped on each entry. Once an entry or its competition is marked shipped, its bottles leave stock and are no longer reserved.
+When the box is ready to go, with the paperwork inside and the shipping label on, choose **Mark Packed** under **More ▾**. The badge changes to **Packed** until you send it. You can also set **In This Competition** to Packed on one entry at a time: once every entry is packed, the competition shows as Packed on its own. Packed bottles stay in stock and reserved until they're shipped.
+
+When it's sent, choose **Mark Shipped**. If any of its beers aren't marked Shipped yet, the tracker asks whether to mark them too (OK marks the beers, Cancel marks only the competition). **Mark Packed** and **Mark Judged** ask the same way. You can also set **In This Competition** to Shipped on each entry. Once an entry or its competition is marked shipped, its bottles leave stock and are no longer reserved.
 
 ## 6. Record results
 

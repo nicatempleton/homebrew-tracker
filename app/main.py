@@ -224,7 +224,7 @@ class CompetitionImportPayload(BaseModel):
 
 class CompetitionStatusPayload(BaseModel):
     manual_status: str
-    # With shipped or judged: also set that status on the competition's beer entries.
+    # With packed, shipped or judged: also set that status on the competition's beer entries.
     apply_to_entries: bool = False
 
     @field_validator("manual_status")
@@ -306,7 +306,7 @@ class EntryPayload(BaseModel):
     beer_name: str = Field(default="", max_length=200)
     bjcp_style: str = Field(default="", max_length=150)
     batch_notes: str = Field(default="", max_length=4000)
-    # Shipped or Judged for this competition; any other value means "not yet", and the entry
+    # Packed, Shipped or Judged for this competition; any other value means "not yet", and the entry
     # shows its beer's brewing status. Older clients send a brewing stage here instead of
     # beer_status, and it is set on the beer.
     entry_status: str = Field(default="Planned")
@@ -600,7 +600,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         with db.get_connection(settings.db_path, settings.sqlite_vfs) as conn:
             if not db.update_competition_status(conn, comp_id, payload.manual_status):
                 raise HTTPException(status_code=404, detail="Competition not found")
-            if payload.apply_to_entries and payload.manual_status in ("shipped", "judged"):
+            if payload.apply_to_entries and payload.manual_status in ("packed", "shipped", "judged"):
                 db.set_competition_entries_status(conn, comp_id, payload.manual_status.capitalize())
         state = _load_full_state(settings)
         for comp in state["competitions"]:
